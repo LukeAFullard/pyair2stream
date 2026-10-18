@@ -89,3 +89,21 @@ ax2.legend(frameon=False, fontsize=8)
 fig.tight_layout()
 os.makedirs(os.path.join(HERE, "figures"), exist_ok=True)
 fig.savefig(os.path.join(HERE, "figures", "abstraction_effect.png"), dpi=130, bbox_inches="tight")
+
+# --- Monthly Standardized Sensitivity Analysis ---
+sens_df = pyair2stream.compute_monthly_sensitivity(
+    dates=measured['Date'],
+    air_temp=measured['T_air'],
+    water_temp=measured['T_water'],
+    flow=measured['Discharge']
+)
+os.makedirs(OUT, exist_ok=True)
+sens_df.to_csv(os.path.join(OUT, "monthly_sensitivity_summary.csv"))
+print("\nMonthly Standardized Sensitivity Analysis (Measured Data):")
+print(sens_df.to_string())
+
+sens_fig, _ = pyair2stream.plot_monthly_sensitivity(
+    sens_df,
+    save_path=os.path.join(HERE, "figures", "monthly_sensitivity.png")
+)
+plt.close(sens_fig)

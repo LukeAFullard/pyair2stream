@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 from .scenario import central_range, widen_range
+from .sensitivity import compute_monthly_sensitivity, plot_monthly_sensitivity
 
 # Colours in a fixed order, checked for colour-vision deficiency; text and reference lines in grey.
 PALETTE = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4")

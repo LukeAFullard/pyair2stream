@@ -284,6 +284,62 @@ abstraction limit, treat these small numbers as what this model can say, and
 look for measurements at such flows, or a model that represents depth and
 radiation, before relying on them.
 
+## Monthly Standardized Sensitivity Analysis
+
+To better understand why water temperature responds differently to air temperature and discharge across seasons, `pyair2stream` includes a fast empirical diagnostic: **Monthly Standardized Regression Analysis**.
+
+### Method
+1. **Grouping & Filtering:** Data are grouped by calendar month ($m \in \{1, \dots, 12\}$). Missing values and non-positive discharge are excluded.
+2. **Log-Transform & Thermal Memory:** Discharge is log-transformed ($q = \ln Q$) because thermal sensitivity to discharge is logarithmic. Air temperature uses a trailing 3-day rolling mean ($\bar{T}_{a,3}$) to reflect short-term thermal inertia.
+3. **Detrending & Standardization:** Within each calendar month, linear Day-of-Year trends are removed to isolate intra-month anomalies. Variables are then standardized to unit variance:
+   $$\tilde{T}_w = \frac{T_w - \mu_{Tw, m}}{\sigma_{Tw, m}}, \quad \tilde{T}_a = \frac{T_a - \mu_{Ta, m}}{\sigma_{Ta, m}}, \quad \tilde{q} = \frac{\ln(Q) - \mu_{q, m}}{\sigma_{q, m}}$$
+4. **OLS Regression & Autocorrelation-Adjusted CIs:** Ordinary Least Squares regression fits $\tilde{T}_w = \beta_{Ta, m} \tilde{T}_a + \beta_{Q, m} \tilde{q} + \epsilon$. Standard errors and 95% confidence intervals are adjusted for residual lag-1 autocorrelation ($r_1$) using the effective sample size $N_{\text{eff}} = N \frac{1 - r_1}{1 + r_1}$.
+
+### Code Snippet
+```python
+import pandas as pd
+import pyair2stream
+
+measured = pd.read_csv("data/switzerland/MAH_2369_validation.csv")
+
+# Compute monthly standardized beta weights, CIs, R^2, and flow dominance %
+sens_df = pyair2stream.compute_monthly_sensitivity(
+    dates=measured['Date'],
+    air_temp=measured['T_air'],
+    water_temp=measured['T_water'],
+    flow=measured['Discharge']
+)
+
+# Plot grouped sensitivity bars with 95% CIs and R^2 overlay
+fig, ax = pyair2stream.plot_monthly_sensitivity(sens_df, save_path="figures/monthly_sensitivity.png")
+```
+
+### Results & Empirical Diagnostics
+
+| Month | $N$ | $\beta_{Ta}$ | $\pm 95\%$ CI | $\beta_Q$ | $\pm 95\%$ CI | $R^2$ | Flow Dominance |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Jan | 91 | +0.78 | 0.22 | +0.20 | 0.22 | 0.88 | 20.7% |
+| Feb | 85 | +0.60 | 1.02 | +0.22 | 1.02 | 0.42 | 26.9% |
+| Mar | 93 | +0.93 | 0.14 | −0.04 | 0.14 | 0.87 | 4.5% |
+| Apr | 90 | +0.85 | 0.10 | −0.17 | 0.10 | 0.93 | 16.8% |
+| May | 93 | +0.88 | 0.14 | −0.18 | 0.14 | 0.88 | 16.7% |
+| Jun | 90 | +0.90 | 0.08 | −0.20 | 0.08 | 0.91 | 18.5% |
+| Jul | 93 | +0.89 | 0.11 | −0.18 | 0.11 | 0.91 | 17.3% |
+| Aug | 93 | +0.95 | 0.05 | −0.10 | 0.05 | 0.96 | 9.7% |
+| Sep | 90 | +0.72 | 0.61 | −0.07 | 0.61 | 0.51 | 8.8% |
+| Oct | 93 | +0.81 | 0.20 | +0.26 | 0.20 | 0.80 | 24.0% |
+| Nov | 90 | +0.72 | 0.26 | +0.34 | 0.26 | 0.77 | 31.9% |
+| Dec | 92 | +0.87 | 0.14 | +0.22 | 0.14 | 0.89 | 20.1% |
+
+![Monthly Standardized Sensitivity Analysis](figures/monthly_sensitivity.png)
+
+*Figure: Standardized regression coefficients ($\beta_{Ta}$ in warm orange, $\beta_Q$ in cool blue) with 95% confidence intervals and monthly explained variance ($R^2$, grey dashed line).*
+
+### Physical Interpretation
+- **Air Temperature Dominance Year-Round ($\beta_{Ta} > 0$):** Air temperature exerts a strongly positive influence on water temperature throughout all 12 months ($\beta_{Ta} \approx 0.60$ to $0.95$), with total $R^2$ consistently exceeding $0.80–0.95$ during spring and summer.
+- **Negative Flow Sensitivity in Spring and Summer ($\beta_Q < 0$):** From April to August, $\beta_Q$ is significantly negative ($\beta_Q \approx -0.10$ to $-0.20$). Higher discharge increases thermal volume and buffering capacity, mitigating summer heating, while reduced flow increases sensitivity to atmospheric heating.
+- **Positive Flow Sensitivity in Cold Months ($\beta_Q > 0$):** In late autumn and winter (October to February), $\beta_Q$ becomes positive ($\beta_Q \approx +0.20$ to $+0.34$). Higher discharge delivers warmer groundwater or upstream inflow relative to freezing atmospheric conditions, providing thermal buffering against severe winter cooling.
+
 ## Limits of this approach
 
 - **Parameter uncertainty only.** The narrow ranges show the uncertainty of the
