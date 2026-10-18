@@ -26,4 +26,7 @@ def __getattr__(name):
     if name == "Model":
         from .workflow import Model
         return Model
+    if name in ("compute_monthly_sensitivity", "plot_monthly_sensitivity"):
+        from .sensitivity import compute_monthly_sensitivity, plot_monthly_sensitivity
+        return compute_monthly_sensitivity if name == "compute_monthly_sensitivity" else plot_monthly_sensitivity
     raise AttributeError(f"module 'pyair2stream' has no attribute '{name}'")
