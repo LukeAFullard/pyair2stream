@@ -200,5 +200,8 @@ Answer: as in the Discussion prompt.
   not from the validation suite; rerun the notebook and
   `validation/camels_ch_regional.py` with the release submitted.
 - Turn the 62 `\prompt{}` blocks into text.
+- Figures: `main.tex` includes the copies in `paper/figures/`. After any rerun,
+  `python paper/collect_figures.py` refreshes them (`--check` lists stale
+  copies). They are 150 dpi PNGs; redraw at the resolution the journal asks for.
 - Mint the Zenodo DOI and replace `zenodo.XXXXXXX` in `main.tex` and the TODO
   in `CITATION.cff`; add the author affiliation.

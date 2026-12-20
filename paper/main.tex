@@ -32,7 +32,7 @@
 \usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
 \usepackage{lineno}
 
-\graphicspath{{../validation/figures/}{../docs/figures/}{../examples/}}
+\graphicspath{{figures/}}   % copies made by collect_figures.py
 \sisetup{range-phrase = \text{--}, range-units = single}
 
 % ---------------------------------------------------------------- draft notes
@@ -429,7 +429,7 @@ Give the Butcher tableaux in an appendix.}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.9\linewidth]{09_integrator_stability/figures/amplification.png}
+  \includegraphics[width=0.9\linewidth]{amplification.png}
   \caption{Amplification factor of each scheme against $B$, with the
   equation's $\exp(-B)$, and values measured through the package.}
   \label{fig:amplification}
@@ -447,7 +447,7 @@ largest $B$ and the share of days above each limit could go in the appendix.}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{09_integrator_stability/figures/b_series_published.png}
+  \includegraphics[width=\linewidth]{b_series_published.png}
   \caption{The B series of every published parameter set. The 2015 sets,
   calibrated with RK4, stay under RK4's limit.}
   \label{fig:bseries}
@@ -462,7 +462,7 @@ programs diverge on the same days.}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{09_integrator_stability/figures/every_integrator_every_version.png}
+  \includegraphics[width=\linewidth]{every_integrator_every_version.png}
   \caption{RMS difference of each scheme from the fine-step solution, for
   the 30 published parameter sets, and the package's response.}
   \label{fig:every}
@@ -495,7 +495,7 @@ here), however long the run.}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{09_integrator_stability/figures/failure_modes.png}
+  \includegraphics[width=\linewidth]{failure_modes.png}
   \caption{Three unstable runs on real forcing that a check on the output
   misses: Euler zigzags, RK4 sits at 0~°C for months, RK2 falls to 0~°C in a
   flood.}
@@ -504,7 +504,7 @@ here), however long the run.}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{09_integrator_stability/figures/what_predicts_a_wrong_run.png}
+  \includegraphics[width=\linewidth]{what_predicts_a_wrong_run.png}
   \caption{What predicts a wrong run: the share of days above the limit
   (left) and the largest growth over a stretch of days (right), for the 90
   explicit-scheme runs.}
@@ -530,7 +530,7 @@ limit.}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{09_integrator_stability/figures/rk4_calibration_near_its_limit.png}
+  \includegraphics[width=\linewidth]{rk4_calibration_near_its_limit.png}
   \caption{Dischmabach, winter 2005--2006, 2015 parameters (version 5): RK4
   keeps the water above 0~°C; the equation solved exactly does not.}
   \label{fig:rk4limit}
@@ -919,7 +919,7 @@ m.check()                                       # leave-one-year-out
 
 % \begin{figure}[htbp]
 %   \centering
-%   \includegraphics[width=\linewidth]{03_compliance/figures/peak_7day_mean.png}
+%   \includegraphics[width=\linewidth]{peak_7day_mean.png}
 %   \caption{Highest 7-day mean of each year: predicted range, corrected range and measurement.}
 %   \label{fig:example}
 % \end{figure}
