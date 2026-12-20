@@ -31,10 +31,9 @@ def sensitivity_analysis(data: CommonData):
     full bound range ('range'). For a p% change, multiply the index by p/100.
     """
     perturbations = data.sensitivity_perturbations if data.sensitivity_perturbations else [1.0]
-    # 'value' (default) matches every prior release: delta scales with the parameter's
-    # own calibrated value. 'range' scales with (parmax - parmin) instead -- comparable
-    # across parameters and immune to the near-zero-value problem, but not backward
-    # compatible, so it is opt-in.
+    # 'value' (default): delta scales with the parameter's calibrated value.
+    # 'range': delta scales with (parmax - parmin), comparable across parameters
+    # and unaffected by near-zero values.
     perturbation_mode = getattr(data, 'sensitivity_perturbation_mode', 'value')
     mode_desc = "each parameter's own calibrated value" if perturbation_mode == 'value' else "each parameter's bound range (parmax - parmin)"
     print(f"Starting Local Sensitivity Analysis (perturbations = {perturbations}% of {mode_desc})...")
@@ -42,10 +41,8 @@ def sensitivity_analysis(data: CommonData):
     n_par = 8
     sensitivities = []
 
-    # Restore the calibration data. read_Tseries also rebuilds data.segments/eval_mask
-    # for it -- a previous `data.segments is None` cache here masked a
-    # confirmed bug where a FORWARD-mode validation run's stale segments survived into
-    # the sensitivity analysis.
+    # Reload calibration data so segments and eval_mask match the calibration record
+    # rather than any prior validation or FORWARD run.
     read_Tseries(data, 'c')
 
     # Ensure baseline is run

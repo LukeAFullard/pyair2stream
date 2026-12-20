@@ -1,19 +1,12 @@
 """
-Golden-master regression tests: pyair2stream's own `model.call_model` /
-`model_numba.fast_run_integration` compared against the upstream Fortran
-reference implementation.
-
-docs/audit/08_testing_gaps.md, 8.1/8.2:
+Golden-master tests comparing `model.call_model` / `model_numba.fast_run_integration`
+against the upstream Fortran reference implementation.
 
 - Full `version x integrator` cross-product (5 versions x 4 Fortran-backed
-  integrators = 20 cases), not just the 3 combinations previously covered.
-  `EXP` has no Fortran equivalent (docs/audit/02_numerical_integration.md), so
-  it is instead compared against `CRN` (both unconditionally stable, and
-  validated in report 02 to agree to well under 0.1 degC).
-- Tight tolerance over a 3-year horizon, instead of the previous
-  `rtol=atol=1e-2` over 10 days -- loose enough to hide a slow systematic
-  divergence, which is exactly what extending the horizon here found (see
-  below).
+  integrators = 20 cases). `EXP` has no Fortran equivalent, so it is compared
+  against `CRN` (both unconditionally stable, agreeing well under 0.1 degC).
+- Tight tolerance over a 3-year horizon so slow systematic divergence (e.g.
+  seasonal phase or leap-year drift) would be caught immediately.
 
 Extending the horizon to 3 years surfaced a real divergence of up to 0.086 degC
 that the old 10-day/1e-2 window could never have caught -- but the bug was in
@@ -52,7 +45,7 @@ use, rather than a test-local reimplementation that could silently drift from
 it. Discharge is held constant so `Qmedia` is trivially exact on both sides
 (the Fortran driver recomputes its own `Qmedia` from the discharge file it is
 given -- see `tests/fortran_runner.py`) and every version/integrator stays
-comfortably inside its stability limit (`docs/audit/02_numerical_integration.md`),
+comfortably inside its stability limit,
 isolating the comparison to the seasonal/calendar terms and each integrator's
 own arithmetic. `test_golden_variable_discharge` (end of file) covers discharge
 that varies from day to day, for the versions that use it.
@@ -77,8 +70,8 @@ _BASE_PAR = [1.0, 0.1, 0.1, 0.5, 1.0, 1.0, 0.5, 0.1]
 # Which parameter indices (0-indexed) io.py forces to zero for each version --
 # see `read_calibration`'s version-based `parmin`/`parmax`/`flag_par` zeroing
 # in io.py. `model_numba`'s per-version ODE branches assume the caller has
-# already zeroed the corresponding `par` entries the same way (docs/audit/08,
-# Gap A), so the golden fixtures must reproduce that convention exactly.
+# already zeroed the corresponding `par` entries the same way, so the golden
+# fixtures reproduce that convention.
 _ZERO_INDICES_BY_VERSION = {
     3: (3, 4, 5, 6, 7),
     4: (4, 5, 6, 7),
@@ -92,7 +85,7 @@ FORTRAN_INTEGRATORS = ('EUL', 'RK2', 'RK4', 'CRN')
 
 # 3 years -- long enough that a slow systematic divergence (e.g. a tt/ttt
 # mismatch, or accumulated floating-point error) would be visible, unlike the
-# previous 10-day window (docs/audit/08_testing_gaps.md, 8.2).
+# a shorter 10-day window.
 N_TOT_RAW = 3 * 365
 
 QMEDIA = 10.0
@@ -155,7 +148,7 @@ def _build_golden_data(tmp_path, version: int, mod_num: str, n_tot_raw: int = N_
 @pytest.mark.parametrize('version', VERSIONS)
 @pytest.mark.parametrize('mod_num', FORTRAN_INTEGRATORS)
 def test_golden_version_integrator_matrix(tmp_path, version, mod_num):
-    """20-case version x integrator matrix vs the real Fortran reference (docs/audit/08, 8.1)."""
+    """20-case version x integrator matrix vs the real Fortran reference."""
     data, par, Tair, Q = _build_golden_data(tmp_path, version, mod_num)
 
     call_model(data)
@@ -181,9 +174,8 @@ def test_golden_version_integrator_matrix(tmp_path, version, mod_num):
 def test_exp_matches_crn(tmp_path, version):
     """
     `EXP` has no Fortran equivalent, so it is validated against `CRN` instead
-    -- both unconditionally stable, and shown in docs/audit/02_numerical_integration.md
-    to agree to well under 0.1 degC. Guards against a future regression in
-    either integrator silently drifting apart (docs/audit/08_testing_gaps.md, 8.1).
+    -- both unconditionally stable, agreeing to well under 0.1 degC. Guards
+    against either integrator silently drifting apart.
     """
     data_crn, _, _, _ = _build_golden_data(tmp_path / 'crn', version, 'CRN')
     call_model(data_crn)

@@ -150,11 +150,11 @@ def collect_scores(data: CommonData) -> dict:
     for label, key in (("calibration", "calibration"), ("validation", "validation"),
                        ("forward_projection", "forward")):
         path = os.path.join(data.folder, f"goodness_of_fit_{label}_{data.runmode}_{data.fun_obj}_{data.station}.csv")
-        if os.path.exists(path):
+        if os.path.exists(path) and _this_run(data, path):
             table = pd.read_csv(path)
             scores[key] = {m: float(v) for m, v in zip(table.Metric, table.Value)}
     cv = os.path.join(data.folder, "cv_results.csv")
-    if os.path.exists(cv):
+    if os.path.exists(cv) and _this_run(data, cv):
         table = pd.read_csv(cv).set_index("fold")
         if "pooled" in table.index:
             row = table.loc["pooled"]

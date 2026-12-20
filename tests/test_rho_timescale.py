@@ -278,7 +278,7 @@ def test_forward_says_when_the_chains_rho_is_from_another_time_scale(tmp_path, c
                                                                     expect_note):
     import json
     import pandas as pd
-    from tests.test_report04_uncertainty_and_mcmc import _build_calibration_data
+    from tests.test_mcmc_and_ensembles import _build_calibration_data
     from pyair2stream.optimization import forward_mode
     data = _build_calibration_data(str(tmp_path / "f"))
     data.Twat_obs[:] = -999.0

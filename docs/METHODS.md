@@ -585,17 +585,18 @@ number of blocks in the whole record (whole years, or groups of
 `n_years_per_fold`; a partial first or last year is not a block of the same size
 and is not counted):
 
-  SE² = (n − 1)/m · Σᵢ (θᵢ − θ̄)²,  interval = θ̄ ± t_(1+L)/2,m−1 · SE,
+  SE² = (n − 1)² / [n · (m − 1)] · Σᵢ (θᵢ − θ̄)²,  interval = θ̄ ± t_(1+L)/2,m−1 · SE,
 
 with L the level `uncertainty_options.parameter_interval` as a fraction
 (default 90, so L = 0.90; the rows are named `jackknife_90_lower`,
 `jackknife_90_upper` and `jackknife_se`). They are given when at least two
 folds were run.
 
-When every block is held out (m = n) this is the standard delete-one-block
-jackknife. When fewer blocks are held out (first years excluded, or years with
-too few observations), the sum over n blocks is estimated as n/m times the sum
-over the m folds. In validation V4 these 90%
+When every block is held out (m = n) this simplifies to the standard
+delete-one-block jackknife, SE² = (n − 1)/n · Σᵢ (θᵢ − θ̄)². When fewer blocks
+are held out (first years excluded, or years with too few observations), the
+block variance is estimated from the m available deletions with the Bessel
+correction (m − 1). In validation V4 these 90%
 intervals contained the true parameters 83–95% of the time for every version.
 On the same data, the DE-MCMC parameter intervals (§12, default likelihood)
 contained them 97% of the time for version 5 and 93% for version 8. For
@@ -685,7 +686,7 @@ The steps:
 4. **Run length and convergence.** The sampler runs in blocks of 1,000 steps
    (at least 2,000). The first max(30% of steps, 5× the longest autocorrelation
    time, estimated on the whole chain so far) steps are discarded as burn-in
-   (or `burnin_fraction` of them). It stops when the total number of steps is
+   (or `burnin_fraction` of them). It stops when the number of post-burn-in steps is
    at least 50 times the longest autocorrelation time (estimated after
    burn-in) and split-R̂ (computed after burn-in) is below 1.01 for every
    parameter, or when `mcmc_steps` (default 20,000) is reached. After burn-in,

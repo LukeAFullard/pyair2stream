@@ -1,5 +1,5 @@
 """
-Regression tests for docs/audit/10_zero_discharge_handling.md.
+Tests for zero- and non-positive-discharge guards and `min_theta_floor` handling.
 
 For model versions 4, 7, and 8, discharge only enters the ODE through
 `theta = Q / Qmedia`, and the thermal-capacity divisor is `theta ** a4`. At

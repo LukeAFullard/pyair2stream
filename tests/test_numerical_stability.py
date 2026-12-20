@@ -1,5 +1,5 @@
 """
-Regression tests for docs/audit/02_numerical_integration.md.
+Tests for numerical integration stability and divergence guards.
 
 The air2stream ODE is linear in Tw with a discharge-dependent decay rate B.
 Explicit integrators (RK4/RK2/EUL) are only conditionally stable in B*dt (dt=1
@@ -39,11 +39,9 @@ MENTUE_CSV = os.path.join(
     "data", "switzerland", "MAH_2369_calibration.csv",
 )
 
-# A version-8 parameter set with a negative a4 (rating-curve exponent), reproducing the
-# audit's real-world failure mode: higher discharge shrinks theta**a4, which amplifies
-# B = (a3 + a8*theta) / theta**a4 super-linearly in theta. Stable at flow x1.0, diverges
-# under RK4 at flow x1.5 (see docs/audit/02_numerical_integration.md, "Real failure on a
-# real fit").
+# A version-8 parameter set with a negative a4 (rating-curve exponent): higher
+# discharge shrinks theta**a4, amplifying B = (a3 + a8*theta) / theta**a4 super-linearly
+# in theta. Stable at flow x1.0, diverges under RK4 at flow x1.5.
 RUN1_LIKE_PAR = [0.3, 0.8, 0.1, -0.317, 11.16, 8.09, 0.5, 1.15]
 
 # A deliberately stiff parameter set (a3=3.0, a8=3.0, a4=0) from the audit report's "Note
@@ -290,6 +288,26 @@ class TestNumericalStability(unittest.TestCase):
         growth = largest_growth(data)
         self.assertAlmostEqual(growth['log10_growth'], 135 * np.log10(1.375), places=6)
         self.assertEqual((growth['start'], growth['end']), (365, 500))
+
+    def test_largest_growth_infinite_step_returns_inf(self):
+        from unittest.mock import patch
+        data = _build_theta_data('RK4', [0.5, 0.7, 1.0, 0, 0, 0, 0, 0], np.ones(10), version=3)
+        R = np.array([1.0, 2.0, np.inf, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+        with patch('pyair2stream.model.step_amplification', return_value=R):
+            growth = largest_growth(data)
+        self.assertTrue(np.isinf(growth['growth']))
+        self.assertTrue(np.isinf(growth['log10_growth']))
+        self.assertEqual((growth['start'], growth['end']), (2, 3))
+
+    def test_largest_growth_zero_step_breaks_stretch(self):
+        from unittest.mock import patch
+        data = _build_theta_data('RK4', [0.5, 0.7, 1.0, 0, 0, 0, 0, 0], np.ones(10), version=3)
+        R = np.array([10.0, 10.0, 0.0, 10.0, 10.0, 10.0, 1.0, 1.0, 1.0])
+        with patch('pyair2stream.model.step_amplification', return_value=R):
+            growth = largest_growth(data)
+        self.assertAlmostEqual(growth['log10_growth'], 3.0, places=12)
+        self.assertAlmostEqual(growth['growth'], 1000.0, places=9)
+        self.assertEqual((growth['start'], growth['end']), (3, 6))
 
     def test_crn_growth_is_bounded_and_crn_and_exp_are_never_stopped(self):
         # With CRN a difference can grow for a step when B falls sharply, but over any stretch

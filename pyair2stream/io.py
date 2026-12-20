@@ -644,8 +644,7 @@ def read_Tseries(data: CommonData, p: str, recompute_qmedia: bool = True) -> Non
         recompute_qmedia: whether to (re)compute Qmedia (and the DOY climatology)
             from the data just loaded. Pass False to freeze `data.Qmedia` at its
             current value, e.g. when loading the validation period so it is
-            scored under the same normalisation the parameters were fitted with
-.
+            scored under the same normalisation the parameters were fitted with.
     """
     # Invalidate segments/eval_mask from any previous load up front: they must never
     # be silently reused against data they were not built from.

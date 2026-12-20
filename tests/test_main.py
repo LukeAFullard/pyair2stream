@@ -52,8 +52,7 @@ class TestMain(unittest.TestCase):
             mock_read_ts.assert_called_once_with(data, 'c')
             # FORWARD mode does not calibrate and may have no observations at all
             # (a pure projection); main() must not call aggregation()/statis()
-            # unconditionally -- forward_mode() (mocked here) handles both cases
-            # itself via its own has_obs check (report 05, Defect A).
+            # unconditionally -- forward_mode() handles both cases via has_obs.
             mock_agg.assert_not_called()
             mock_statis.assert_not_called()
             mock_fwd_mode.assert_called_once_with(data)
@@ -69,8 +68,7 @@ class TestMain(unittest.TestCase):
     def test_run_optimizer_dispatch(self, mock_de_mcmc, mock_de, mock_lh, mock_pso, mock_fwd):
         data = CommonData()
 
-        # `run_optimizer` threads `data.random_seed` through to every optimizer
-        # entry point (docs/audit/07_reproducibility_and_provenance.md, 7.1).
+        # `run_optimizer` threads `data.random_seed` through to every optimizer entry point.
         data.random_seed = 42
 
         data.runmode = 'FORWARD'
@@ -203,8 +201,7 @@ class TestMain(unittest.TestCase):
 
         main()
 
-        # Non-FORWARD run modes calibrate and must still get aggregation()/statis()
-        # from main() before dispatching (report 05, Defect A only concerns FORWARD).
+        # Non-FORWARD run modes calibrate and receive aggregation()/statis() before dispatching.
         mock_agg.assert_called_once_with(data)
         mock_statis.assert_called_once_with(data)
         mock_cross_validate.assert_called_once_with(data, data.runmode, return_folds=True)

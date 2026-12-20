@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from pyair2stream.optimization import forward_mode
-from tests.test_report04_uncertainty_and_mcmc import _build_calibration_data
+from tests.test_mcmc_and_ensembles import _build_calibration_data
 
 
 def _forward(tmp_path, meta):

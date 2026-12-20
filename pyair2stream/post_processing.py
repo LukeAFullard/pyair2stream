@@ -43,8 +43,7 @@ def gap_aware_acf(residuals: pd.Series, max_lag: int) -> tuple:
     `pd.plotting.autocorrelation_plot` on a NaN-dropped series concatenates
     non-adjacent days, so its lag-k is not lag-k in time. This instead pairs day
     `t` with day `t+k` only where both are non-NaN, generalising
-    `uncertainty.estimate_ar1_rho`'s lag-1 adjacency handling to arbitrary lags
-.
+    `uncertainty.estimate_ar1_rho`'s lag-1 adjacency handling to arbitrary lags.
 
     Returns
     -------
@@ -343,10 +342,7 @@ def _post_process(data: CommonData, toll: float = None):
             axes = axes.flatten()
 
             for i in range(8):
-                # Not a for...else: that clause runs once after normal loop
-                # completion (i == 7) and blanked the par_8 panel on every run
-                #. Hide only the genuinely unused
-                # panels (i >= n_par), explicitly, inside the loop.
+                # Hide panels beyond the number of parameter columns present.
                 if i >= n_par:
                     axes[i].axis('off')
                     continue

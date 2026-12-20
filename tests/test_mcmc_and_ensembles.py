@@ -1,10 +1,6 @@
 """
-Acceptance tests for docs/audit/04_uncertainty_and_mcmc.md.
-
-Covers: the AR(1) vs iid MCMC likelihood (Defect A / 4.1), `save_ensemble` raw
-output (Defect B / 4.2), `pyair2stream/scenario.py` helpers, the `forward_mode`
-sigma sidecar fallback (Defect C / 4.3), and reflected walker initialisation on a
-bound (Defect D / 4.4).
+Tests for MCMC uncertainty quantification, AR(1) likelihood, ensemble export,
+sidecar residual sigma fallback, and reflected walker initialization.
 """
 
 import os
@@ -63,7 +59,7 @@ def test_ar1_likelihood_recovers_posterior_width_vs_iid():
     Synthetic AR(1) residuals with known rho: the AR(1) concentrated likelihood's
     curvature-implied width for the mean should track the TRUE sampling variability
     of the mean estimator (within 1.5x), while the iid likelihood's width
-    understates it by more than 2x -- docs/audit/04, acceptance criterion 1.
+    understates it by more than 2x.
     """
     rho_true = 0.9
     sigma_true = 1.0
@@ -166,7 +162,7 @@ def _build_calibration_data(folder):
 # ---------------------------------------------------------------------------
 
 def test_save_ensemble_matches_envelope_percentiles():
-    folder = 'test_report04_save_ensemble_output'
+    folder = 'test_save_ensemble_output'
     try:
         data = _build_calibration_data(folder)
         data.n_particles = 2
@@ -236,7 +232,7 @@ def test_aggregate_and_exceedance():
 # ---------------------------------------------------------------------------
 
 def test_forward_mode_raises_when_sigma_unavailable():
-    folder = 'test_report04_forward_sigma_output'
+    folder = 'test_forward_sigma_output'
     try:
         data = _build_calibration_data(folder)
         data.Twat_obs[:] = -999.0  # pure projection, no observations
@@ -262,7 +258,7 @@ def test_forward_mode_raises_when_sigma_unavailable():
 
 
 def test_forward_mode_uses_sigma_from_sidecar():
-    folder = 'test_report04_forward_sigma_sidecar_output'
+    folder = 'test_forward_sigma_sidecar_output'
     try:
         data = _build_calibration_data(folder)
         data.Twat_obs[:] = -999.0

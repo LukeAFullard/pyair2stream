@@ -1,14 +1,8 @@
 """
-End-to-end CLI tests for docs/audit/08_testing_gaps.md, Gap E.
-
-Nothing in the suite previously invoked `main()` on a realistic config for a
-full calibration-with-validation run or a gap-tolerant-plus-sensitivity run,
-so a `main()`-level defect in either path (argument parsing, output-file
-writing, the two dispatched independently by `run_mode`) could only be caught
-by a real user. The other two scenarios in report 08's minimum set --
-FORWARD with no `T_water` (report 05, Defect A) and a sub-365-day validation
-file (report 05, Defect B) -- are already covered end-to-end through
-`main()` in `tests/test_cli_and_io.py`; not duplicated here.
+End-to-end CLI tests invoking `main()` on realistic configurations for full
+calibration-with-validation and gap-tolerant-plus-sensitivity workflows.
+FORWARD runs without `T_water` and sub-365-day validation files are covered
+end-to-end in `tests/test_cli_and_io.py`.
 """
 
 import json
@@ -119,7 +113,7 @@ class TestDECalibrationWithValidation(unittest.TestCase):
 
 
 class TestGapTolerantCalibrationWithSensitivity(unittest.TestCase):
-    """Gap-tolerant calibration followed by sensitivity analysis (report 06, Defect D)."""
+    """Gap-tolerant calibration followed by sensitivity analysis."""
 
     def test_gap_tolerant_calibration_and_sensitivity_e2e(self):
         with tempfile.TemporaryDirectory() as tmp:

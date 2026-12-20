@@ -118,3 +118,22 @@ def test_weekly_scoring_with_the_exact_likelihood_warns(tmp_path, capsys):
     assert meta["scoring_block_days"] == 7
     assert meta["likelihood_variance_factor"] is None
     assert "exact AR(1) likelihood treats the scored errors as independent" in capsys.readouterr().out
+
+
+def test_scored_error_variance_factor_small_rho_and_exact_sum():
+    pos = np.arange(0, 300, 30)
+    for rho, m in ((1e-12, 30), (0.01, 140)):
+        f = scored_error_variance_factor(pos, rho, m)
+        assert np.isfinite(f) and f >= 1.0
+
+    # Exact pairwise correlation sum for irregular block positions with rho=0.7, m=7
+    pos_w = np.array([3, 10, 24, 31, 45, 66])
+    rho, m = 0.7, 7
+    r_b = weekly_mean_correlation(rho, m)
+    total = 0.0
+    for i in range(len(pos_w)):
+        for j in range(i + 1, len(pos_w)):
+            k = max(int(round((pos_w[j] - pos_w[i]) / m)), 1)
+            total += r_b * (rho ** (m * (k - 1)))
+    expected = 1.0 + 2.0 * total / len(pos_w)
+    assert scored_error_variance_factor(pos_w, rho, m) == pytest.approx(expected, rel=1e-12)

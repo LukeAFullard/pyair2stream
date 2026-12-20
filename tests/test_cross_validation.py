@@ -126,10 +126,7 @@ def test_cross_validation_leak_prevention(dummy_data):
 def test_run_leave_one_year_out_cv(dummy_data):
     # Seed numpy random to de-flake the stochastic optimizers with tiny particle/run counts
     np.random.seed(42)
-    # PSO_mode now draws from its own local np.random.Generator (docs/audit/
-    # 07_reproducibility_and_provenance.md, 7.1), so it must be seeded
-    # explicitly via data.random_seed rather than relying on the global numpy
-    # random state seeded above.
+    # PSO_mode draws from its own local np.random.Generator, so seed via data.random_seed.
     dummy_data.random_seed = 42
 
     dummy_data.gap_tolerant = False
@@ -193,11 +190,7 @@ def test_run_leave_one_year_out_cv(dummy_data):
 def test_run_leave_one_year_out_cv_gap_tolerant(dummy_data):
     from pyair2stream.cross_validation import run_leave_one_year_out_cv, summarize
     np.random.seed(42)
-    # PSO_mode now draws from its own local np.random.Generator (docs/audit/
-    # 07_reproducibility_and_provenance.md, 7.1) rather than the global numpy
-    # random state the line above seeds, so it must be seeded explicitly via
-    # data.random_seed (threaded through by main.run_optimizer) to de-flake
-    # this tiny-particle-count PSO run.
+    # PSO_mode draws from its own local np.random.Generator, so seed via data.random_seed.
     dummy_data.random_seed = 42
 
     dummy_data.gap_tolerant = True
@@ -356,11 +349,15 @@ def test_jackknife_reduces_to_the_standard_jackknife_when_every_block_is_held_ou
 
 
 def test_jackknife_scales_up_when_some_blocks_are_never_held_out():
-    # 6 folds from a record of 8 blocks: SE^2 = (n-1)/m * sum of squares, with n = 8, m = 6
+    # 6 folds from a record of 8 blocks: SE^2 = (n-1)^2 / (n * (m-1)) * sum of squares, with n = 8, m = 6
     par = np.random.default_rng(1).normal(size=(6, 8))
     se = jackknife_rows(par, n_blocks=8)[0]
     ss = np.sum((par - par.mean(0)) ** 2, axis=0)
-    np.testing.assert_allclose([se[f"p{i + 1}"] for i in range(8)], np.sqrt(7 / 6 * ss))
+    np.testing.assert_allclose([se[f"p{i + 1}"] for i in range(8)], np.sqrt((7 ** 2) / (8 * 5) * ss))
+    with pytest.raises(ValueError, match="at least 2 folds"):
+        jackknife_rows(par[:1], n_blocks=8)
+    with pytest.raises(ValueError, match="n_blocks"):
+        jackknife_rows(par, n_blocks=4)
 
 
 def test_summarize_adds_jackknife_rows_and_count_blocks(dummy_data):

@@ -77,8 +77,23 @@ def test_adaptive_run_stops_once_converged():
     diag = _run_until_converged(s, p0, max_steps=20000, uncertainty_options={})
     assert diag["converged"]
     assert diag["steps"] < 20000 and diag["steps"] % optimization.MCMC_CHECK_INTERVAL == 0
-    assert diag["steps"] >= optimization.MCMC_TAU_FACTOR * diag["max_tau"]
+    assert (diag["steps"] - diag["burnin"]) >= optimization.MCMC_TAU_FACTOR * diag["max_tau"]
     assert diag["max_rhat"] < optimization.MCMC_MAX_RHAT
+
+
+def test_convergence_requires_post_burnin_steps(monkeypatch):
+    class _FakeSampler:
+        iteration = 1000
+
+        def get_chain(self, discard=0):
+            return np.zeros((self.iteration - discard, 4, 1))
+
+    # total steps 1000 >= 50 * 15 (=750), but post-burn-in steps 700 < 750
+    monkeypatch.setattr(optimization, "_estimate_autocorr", lambda sampler, discard: (np.array([15.0]), 15.0))
+    monkeypatch.setattr(optimization, "_split_rhat", lambda chain: np.array([1.005]))
+    diag = optimization._mcmc_diagnostics(_FakeSampler(), {"burnin_fraction": 0.3})
+    assert diag["burnin"] == 300
+    assert diag["converged"] is False
 
 
 def _mentue_data(tmp_path, **uncertainty):
@@ -127,3 +142,10 @@ def test_saved_chain_is_thinned(tmp_path):
     assert meta["thin"] >= 1
     # emcee keeps steps burnin + thin - 1, burnin + 2 * thin - 1, ... (8 walkers each)
     assert rows == (meta["steps_run"] - meta["burnin"]) // meta["thin"] * 8
+
+
+def test_demcmc_notes_when_ar1_rho_is_set(tmp_path, capsys):
+    data = _mentue_data(tmp_path, noise_model="ar1", ar1_rho=0.75, strict_convergence=False)
+    DE_MCMC_mode(data, seed=1)
+    out = capsys.readouterr().out
+    assert "uncertainty_options.ar1_rho = 0.75 applies only to FORWARD runs" in out

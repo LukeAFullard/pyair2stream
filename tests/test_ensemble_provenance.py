@@ -1,5 +1,9 @@
 """
-Regression tests for docs/audit/12_ensemble_provenance_and_pairing.md.
+Tests for ensemble provenance verification and paired scenario alignment.
+
+Ensures `paired_difference_from_files` checks source chain identity, sample
+indices, error-model settings, and surviving draws across scenario runs
+(covered alongside MCMC sampling in `tests/test_mcmc_and_ensembles.py`).
 
 `scenario.paired_difference(ens_a, ens_b)` is documented as requiring both
 ensembles to have been generated from the SAME parameter draws in the SAME order,
@@ -16,7 +20,7 @@ check that:
 3. It raises `ValueError` when the two ensembles' saved `sample_indices`, requested
    sample count, or source chain identity do not match.
 4. The plain, shape-only `scenario.paired_difference()` is unaffected (still used
-   internally, and covered directly by tests/test_report04_uncertainty_and_mcmc.py).
+   internally, and covered directly by tests/test_mcmc_and_ensembles.py).
 """
 
 import contextlib
@@ -415,7 +419,7 @@ class TestPairedDifferenceFromFiles(unittest.TestCase):
 
 class TestPlainPairedDifferenceUnaffected(unittest.TestCase):
     """The shape-only helper must keep working exactly as before for advanced/
-    same-process callers -- see tests/test_report04_uncertainty_and_mcmc.py for the
+    same-process callers -- see tests/test_mcmc_and_ensembles.py for the
     primary coverage; this is a minimal smoke check in this file's own context."""
 
     def test_paired_difference_shape_only_still_works(self):

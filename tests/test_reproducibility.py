@@ -1,13 +1,13 @@
 """
-Tests for docs/audit/07_reproducibility_and_provenance.md.
+Tests for reproducibility and metadata provenance.
 
 Covers:
-- 7.1: `random_seed:` config key threaded through `read_calibration` ->
+- `random_seed:` config key threaded through `read_calibration` ->
   `data.random_seed` -> `run_optimizer`, and recorded in
   `calibration_metadata.json`.
-- 7.2: `DE_mode` is bit-identical across two runs with the same explicit seed,
+- `DE_mode` is bit-identical across two runs with the same explicit seed,
   and differs across two runs with different seeds.
-- 7.3/7.5: no remaining reference to the false "version 8 parameter zeroing"
+- No remaining reference to obsolete "version 8 parameter zeroing"
   claim, and the version reported by the package matches `pyproject.toml`
   and the newest `CHANGELOG.md` heading.
 - 7.8: dataclass fields declared explicitly on `CommonData` instead of being
@@ -88,7 +88,7 @@ def _make_optimization_data(runmode='DE'):
     data.n_run = 5
     data.mineff_index = -1e30
 
-    data.folder = 'test_report07_output'
+    data.folder = 'test_repro_output'
     os.makedirs(data.folder, exist_ok=True)
     return data
 
@@ -97,7 +97,7 @@ class TestDESeedReproducibility(unittest.TestCase):
     """7.2: seeded DE runs must be reproducible; unseeded/differently-seeded runs need not be."""
 
     def tearDown(self):
-        for folder in ('test_report07_output',):
+        for folder in ('test_repro_output',):
             if os.path.exists(folder):
                 shutil.rmtree(folder)
 
@@ -129,7 +129,7 @@ class TestRandomSeedConfigThreading(unittest.TestCase):
     """7.1: `random_seed:` config key is parsed and threaded through to run_optimizer."""
 
     def setUp(self):
-        self.tmpdir = 'test_report07_config'
+        self.tmpdir = 'test_repro_config'
         os.makedirs(self.tmpdir, exist_ok=True)
         self.input_path = os.path.join(self.tmpdir, 'input.csv')
 
@@ -153,7 +153,7 @@ class TestRandomSeedConfigThreading(unittest.TestCase):
     def _write_config(self, random_seed):
         import yaml
         config = {
-            'project_name': 'report07_test',
+            'project_name': 'repro_test',
             'station_name': 'TestStation',
             'run_mode': 'DE',
             'version': 8,

@@ -53,14 +53,11 @@ class CVConfig:
     unit: str = "year"                  # "year" or "n_years"
     n_years_per_fold: int = 1           # only used if unit == "n_years"
     water_year_start_month: int = 1     # 1 = calendar year; e.g. 10 = Oct-Sep water year
-    min_train_years: int = 0            # never hold out the first N years (after the one
-                                         # skip_first_year skips). Every fold trains on all
-                                         # the years it does not hold out, so this only
-                                         # removes test years; it is kept for comparison
-                                         # with earlier runs (it was 1 before 0.5.1).
-    skip_first_year: bool = False       # never hold out the first year (it was True
-                                         # before 0.5.1, on the belief that the model
-                                         # needed earlier data to start from).
+    min_train_years: int = 0            # exclude the first N years (after skip_first_year)
+                                         # as test folds; all years still contribute to training
+                                         # of other folds.
+    skip_first_year: bool = False       # exclude the first year as a test fold (it still
+                                         # contributes to training of other folds).
     min_valid_obs: int = 10              # minimum number of valid T_water observations
                                          # required for a block to be considered a fold
     optimizer_overrides: Optional[dict] = None  # e.g. {"n_run": 20, "n_particles": 20}
@@ -506,16 +503,21 @@ def jackknife_rows(par: np.ndarray, n_blocks: int, level: float = JACKKNIFE_LEVE
     """
     Delete-one-block jackknife intervals for the parameters, from the m folds' fitted
     parameters (rows of `par`). The standard jackknife deletes each of the n blocks once:
-    SE^2 = (n-1)/n * sum over n of (theta_i - mean)^2. When cross-validation does not hold
-    out every block (skipped first years, too few observations), only m < n deletions are
-    available; the sum over n is estimated as n/m times the sum over the m folds, giving
-    SE^2 = (n-1)/m * sum over m. The interval is the mean of the folds +- t(level, m-1) x SE.
+    SE^2 = (n-1)/n * sum over n of (theta_i - mean)^2. When cross-validation holds out
+    only m < n blocks (skipped first years, too few observations), the block variance is
+    estimated from the m available deletions with the Bessel correction (m - 1):
+    SE^2 = (n-1)^2 / (n * (m-1)) * sum over m of (theta_i - mean)^2, which reduces to
+    (n-1)/n when m = n. The interval is the mean of the folds +- t(level, m-1) * SE.
     """
     from scipy import stats
     par = np.asarray(par, dtype=np.float64)
     m = par.shape[0]
+    if m < 2:
+        raise ValueError(f"jackknife_rows requires at least 2 folds, got {m}.")
+    if n_blocks < m:
+        raise ValueError(f"jackknife_rows requires n_blocks ({n_blocks}) >= number of folds ({m}).")
     centre = par.mean(axis=0)
-    se = np.sqrt((n_blocks - 1) / m * np.sum((par - centre) ** 2, axis=0))
+    se = np.sqrt(((n_blocks - 1) ** 2) / (n_blocks * (m - 1)) * np.sum((par - centre) ** 2, axis=0))
     half = stats.t.ppf(0.5 + level / 2, m - 1) * se
     pct = f"{level * 100:g}"
     return [{"fold": "jackknife_se", **{f"p{i + 1}": v for i, v in enumerate(se)}},

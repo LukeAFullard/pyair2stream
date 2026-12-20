@@ -210,7 +210,7 @@ def _mcmc_diagnostics(sampler, uncertainty_options: dict) -> dict:
     max_rhat = float(np.max(finite)) if len(finite) == len(rhat) and len(rhat) > 0 else None
     max_tau = float(np.max(tau)) if tau is not None else None
     converged = (max_tau is not None and max_rhat is not None
-                 and n >= MCMC_TAU_FACTOR * max_tau and max_rhat < MCMC_MAX_RHAT)
+                 and (n - burnin) >= MCMC_TAU_FACTOR * max_tau and max_rhat < MCMC_MAX_RHAT)
     return {"steps": n, "burnin": burnin, "tau": tau, "mean_tau": mean_tau, "max_tau": max_tau,
             "max_rhat": max_rhat, "converged": bool(converged)}
 
@@ -241,8 +241,7 @@ def _resolve_burnin(nsteps: int, tau_rough, uncertainty_options: dict) -> int:
     """
     Burn-in length in steps. An explicit `uncertainty_options.burnin_fraction` overrides
     everything; otherwise default to `max(0.3*nsteps, 5*max(tau))` when a rough
-    autocorrelation estimate is available, else the historical flat 30%
-.
+    autocorrelation estimate is available, else a flat 30%.
     """
     frac = uncertainty_options.get('burnin_fraction')
     if frac is not None:
@@ -662,10 +661,9 @@ def forward_mode(data: CommonData) -> None:
         # forward_mode() runs to draw the exact SAME posterior samples in the SAME
         # order. Relying on a shared `random_seed` across two separate CLI
         # invocations/config files is fragile (easy to omit, or to typo two
-        # different values) and gives no way to detect the mistake after the fact
-        #. `reuse_sample_indices_from`
-        # instead reuses the literal indices a prior run saved, skipping the random
-        # draw (and therefore the global random state) entirely.
+        # different values) and gives no way to detect the mistake after the fact.
+        # `reuse_sample_indices_from` instead reuses the literal indices a prior run
+        # saved, skipping the random draw (and therefore global random state) entirely.
         reuse_path = data.forward_options.get('reuse_sample_indices_from')
         if reuse_path:
             if not os.path.exists(reuse_path):
@@ -938,8 +936,7 @@ def PSO_mode(data: CommonData, seed: Optional[int] = None) -> None:
     _require_free_parameters(data)
     print(f'N. particles = {data.n_particles}, N. run = {data.n_run}')
 
-    # A local Generator (rather than the legacy `np.random.seed()`, which mutates
-    # global numpy random state and would interfere with any calling script)
+    # Use a local Generator so optimization does not mutate global numpy random state.
     rng = np.random.default_rng(seed)
 
     n_par = 8
@@ -988,8 +985,7 @@ def PSO_mode(data: CommonData, seed: Optional[int] = None) -> None:
             row = list(x[:, k]) + [eff_index, nse_k, r2_k, mae_k]
             history.append(row)
 
-        # Fix: use fitbest to find initial global best instead of fit
-        # Fix: use nanargmax to handle NaN efficiency values correctly
+        # Select initial global best from fitbest, excluding NaN scores.
         best_idx = int(np.nanargmax(fitbest))
         foptim = fitbest[best_idx]
         gbest[:] = x[:, best_idx]
@@ -1065,7 +1061,6 @@ def PSO_mode(data: CommonData, seed: Optional[int] = None) -> None:
                             diff = 0.0
                         norm += diff ** 2
                 norm = np.sqrt(norm)
-                # Fix: meaningful tolerance instead of norm < 0.0
                 if norm < 1e-4:
                     count += 1
 
@@ -1089,8 +1084,7 @@ def LH_mode(data: CommonData, seed: Optional[int] = None) -> None:
     _require_free_parameters(data)
     print(f'N. run = {data.n_run}')
 
-    # A local Generator (rather than the legacy `np.random.seed()`, which mutates
-    # global numpy random state and would interfere with any calling script)
+    # Use a local Generator so sampling does not mutate global numpy random state.
     rng = np.random.default_rng(seed)
 
     n_par = 8
@@ -1106,7 +1100,6 @@ def LH_mode(data: CommonData, seed: Optional[int] = None) -> None:
 
     permut = np.zeros((n_run, n_par), dtype=np.int32)
     for j in range(n_par):
-        # Fix: Using numpy.random.permutation to avoid custom Shuffle
         permut[:, j] = rng.permutation(n_run) + 1
 
     for i in range(n_run):
@@ -1140,7 +1133,6 @@ def LH_mode(data: CommonData, seed: Optional[int] = None) -> None:
     print(f'Calibration efficiency index: {data.finalfit}')
 
     # Save to CSV
-    # Fix: Pandas handles closing the file handle automatically via to_csv
     df = pd.DataFrame(history, columns=[f"par_{j+1}" for j in range(n_par)] + ["eff_index", "NSE", "R2", "MAE"])
     df.to_csv(output_filename, index=False)
 
@@ -1290,6 +1282,9 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
     check_daily_plausibility(data)
 
     rho_timescale = uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE)
+    if noise_model == 'ar1' and uncertainty_options.get('ar1_rho') is not None:
+        print(f"Note: uncertainty_options.ar1_rho = {uncertainty_options['ar1_rho']} applies only to FORWARD runs; "
+              f"DE-MCMC estimates rho from the calibration residuals ({rho_timescale} time scale).")
     best_rho = estimate_rho(data.Twat_mod, data.Twat_obs, eval_mask, segments, rho_timescale)
     best_rho_measured = rho_measured(data.Twat_obs, eval_mask, segments) if noise_model == 'ar1' else None
     # The exact AR(1) likelihood removes the day-to-day correlation (e_t - rho * e_{t-1}), a
@@ -1367,7 +1362,7 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
     converged = diag["converged"]
     if converged:
         print(f"MCMC converged after {diag['steps']} steps (at least {MCMC_TAU_FACTOR} x the "
-              f"autocorrelation time, split-Rhat below {MCMC_MAX_RHAT}).")
+              f"autocorrelation time after burn-in, split-Rhat below {MCMC_MAX_RHAT}).")
     mean_acc = float(np.mean(sampler.acceptance_fraction))
     print(f"Mean acceptance fraction: {mean_acc:.3f}")
 
@@ -1393,7 +1388,7 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
         "mean_autocorr_time": mean_tau,
         "max_autocorr_time": diag["max_tau"],
         "max_split_rhat": max_rhat,
-        "convergence_rule": f"steps >= {MCMC_TAU_FACTOR} x autocorrelation time and split-Rhat < {MCMC_MAX_RHAT}",
+        "convergence_rule": f"post-burn-in steps >= {MCMC_TAU_FACTOR} x autocorrelation time and split-Rhat < {MCMC_MAX_RHAT}",
         "mean_acceptance_fraction": mean_acc,
         "sampler_move": "emcee.moves.DEMove",
     }
@@ -1567,8 +1562,7 @@ def DE_MCMC_mode(data: CommonData, seed: Optional[int] = None) -> None:
     print("Phase 3: MCMC Uncertainty Analysis")
     best_params = data.par_best[:n_par].copy()
 
-    # Walker ball scaled to each active parameter's bound width,
-    # rather than the previous fixed 1e-4, which is negligible for a wide parameter
-    # and can collapse the ensemble's effective spread relative to the posterior.
+    # Walker ball scaled to each active parameter's bound width so the initial ensemble
+    # spread matches the scale of each parameter.
     _run_mcmc_uncertainty(data, seed, best_params, active_params, n_par=n_par)
 

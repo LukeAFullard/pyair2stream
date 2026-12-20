@@ -142,16 +142,21 @@ def scored_error_variance_factor(positions: np.ndarray, rho: float, block_days: 
     gaps = np.diff(pos)
     m = int(block_days)
     if m == 1:
-        step, scale = rho ** gaps.astype(np.float64), 1.0
-    else:
-        blocks = np.maximum(np.rint(gaps / m), 1.0)
-        step, scale = rho ** (m * blocks), weekly_mean_correlation(rho, m) / rho ** m
-    # Sum over pairs i < j of the product of the steps between them: S_j = step_j * (1 + S_{j-1}).
+        step = rho ** gaps.astype(np.float64)
+        s = total = 0.0
+        for x in step.tolist():
+            s = x * (1.0 + s)
+            total += s
+        return 1.0 + 2.0 * total / n
+    blocks = np.maximum(np.rint(gaps / m), 1.0)
+    r_b = weekly_mean_correlation(rho, m)
+    first_step = r_b * (rho ** (m * (blocks - 1.0)))
+    step = rho ** (m * blocks)
     s = total = 0.0
-    for x in step.tolist():
-        s = x * (1.0 + s)
+    for f, x in zip(first_step.tolist(), step.tolist()):
+        s = f + x * s
         total += s
-    return 1.0 + 2.0 * scale * total / n
+    return 1.0 + 2.0 * total / n
 
 
 def estimate_ar1_rho_weekly(Twat_mod: np.ndarray, Twat_obs: np.ndarray, eval_mask: np.ndarray,
@@ -276,9 +281,8 @@ def ar1_whitened_stats(residuals: np.ndarray, rho: float, runs: list, independen
     value is `u = e[0] * sqrt(1 - rho**2)`. For consecutive days (d = 1) this is the usual
     `e[t] - rho * e[t-1]`; across a long gap it tends to a fresh start. The u are iid under
     the AR(1) model with the innovation variance, so their sum of squares is the AR(1)
-    analogue of the iid SSE. (A gap used to start a new, independent run, which treated
-    values on either side of a short gap as unrelated.) With `independent` every value is
-    a fresh start (block means with weekly or monthly scoring).
+    analogue of the iid SSE. With `independent`, every value is treated as a fresh start
+    (used for block means under weekly or monthly scoring).
 
     Returns
     -------

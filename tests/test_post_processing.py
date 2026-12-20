@@ -112,14 +112,10 @@ class TestPostProcessing(unittest.TestCase):
     def test_post_processing_forward_mode(self):
         self.data.runmode = 'FORWARD'
         self.data.n_tot = 380
-        # Mark the warm-up block exactly as read_Tseries does, so the
-        # `year > 0` validity mask in post_processing excludes it (report 05,
-        # Defect C -- there is no separate positional [365:] slice any more).
+        # Mark the warm-up block as read_Tseries does so post_processing excludes it.
         self.data.date[0:365, :] = -999
 
-        # Create a mock envelope file. Real envelope CSVs no longer contain the
-        # warm-up block and use Twat_mod_lower/upper (the p5/p95 fallback was
-        # removed -- report 05, Defect E), so the mock must match: n_tot - 365 rows.
+        # Mock envelope CSV matching the post-warm-up format (Twat_mod_lower/upper).
         n_real = self.data.n_tot - 365
         env_file = os.path.join(self.data.folder, f"Forward_Prediction_Envelopes_{self.data.station}_{self.data.series}_{self.data.time_res}.csv")
         df_env = pd.DataFrame({

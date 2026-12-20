@@ -1,5 +1,5 @@
 """
-Regression tests for docs/audit/01_qmedia_scenario_invariance.md.
+Tests for Qmedia persistence across calibration, validation, and scenario runs.
 
 Qmedia is a calibrated model constant (theta = Q / Qmedia feeds every discharge
 term in the ODE). These tests check that:
