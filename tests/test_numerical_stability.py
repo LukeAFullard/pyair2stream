@@ -8,13 +8,13 @@ with no NaN or warning -- at a different (e.g. scenario) discharge. These tests
 check that:
 
 1. The divergence guard (`check_numerical_divergence`) catches an RK4 blow-up
-   under a scenario flow, while CRN (now the default integrator) does not.
-2. CRN and the new EXP (exponential/integrating-factor) integrator agree to
+   under a scenario flow, while CRN (the default integrator) does not.
+2. CRN and the EXP (exponential/integrating-factor) integrator agree to
    within 0.1 degC, both on a real dataset and on a deliberately stiff
    parameter set where RK4 diverges outright.
 3. `stability_report` flags max(B) exceeding the RK4 stability limit (2.785)
    as a pre-flight screening heuristic.
-4. The default integrator is now CRN (unconditionally stable), not RK4.
+4. The default integrator is CRN (unconditionally stable).
 5. `step_amplification` is exactly what one step of each integrator does to a
    difference between two simulations, and `largest_growth` (the most a
    difference can grow over a stretch of days) stops an explicit-integrator run

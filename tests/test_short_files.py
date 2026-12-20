@@ -13,7 +13,7 @@ import pytest
 
 import pyair2stream
 from pyair2stream.model import call_model, check_segment_warmup
-from tests.test_correctness_fixes import PAR, _config, _csv, _load
+from tests.test_run_correctness import PAR, _config, _csv, _load
 
 
 def _short(tmp_path, start='2016-06-01', n=60, **kw):

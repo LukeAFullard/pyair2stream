@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 from pyair2stream.main import _write_calibration_metadata
-from tests.test_correctness_fixes import PAR, _csv, _load
+from tests.test_run_correctness import PAR, _csv, _load
 
 SETTINGS = {'Tice_cover': 0.0, 'min_theta_floor': None}
 

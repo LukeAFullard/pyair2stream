@@ -85,9 +85,12 @@
   `test_report08_e2e_cli.py` → `test_e2e_cli.py`,
   `test_report06_diagnostics_and_plots.py` → `test_diagnostics_and_plots.py`,
   `test_report04_uncertainty_and_mcmc.py` → `test_mcmc_and_ensembles.py`,
-  `test_report07_reproducibility.py` → `test_reproducibility.py`), and comments
+  `test_report07_reproducibility.py` → `test_reproducibility.py`,
+  `test_correctness_fixes.py` → `test_run_correctness.py`), and comments
   pointing to the removed `docs/audit/` reports rewritten.
 - `.dayofyear` replaced by `.day_of_year` (pandas ≥ 1.1).
+- METHODS §17 lists each feature added to the Fortran with the question it
+  answers and the section that describes it.
 
 ## [0.5.1] - 2026-10-09
 

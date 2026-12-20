@@ -1469,9 +1469,29 @@ These are deliberate; each is covered by tests.
   through a month).
 - **`0_*.csv`** records every evaluated parameter set (the Fortran's
   `mineff_index` filter is not applied).
-- **Added features** not in the Fortran: gap-tolerant mode, cross-validation,
-  DE-MCMC uncertainty, forward prediction intervals and scenario pairing,
-  sensitivity analysis, non-standard calendars, and diagnostic plots.
+- **Added features**, not in the Fortran, and the question each one answers:
+
+
+| Feature | Question it answers | What it adds | § |
+|---|---|---|---|
+| `EXP` integrator | Is the result an artefact of the numerical scheme? | A second unconditionally stable scheme, to check `CRN` against | §6 |
+| Stability check of explicit schemes | Can an RK4, RK2 or Euler run be trusted with these parameters and this discharge? | Stops runs in which a difference can grow more than `stability_max_growth` times, even where the output looks plausible | §6, §15 |
+| Input and run checks | Are the inputs and the results physically plausible? | Clear errors and warnings instead of silently wrong numbers | §2, §15 |
+| Gap-tolerant mode | Can a record with missing air temperature or discharge be used? | Simulates and scores only the stretches with complete forcing | §10 |
+| Any start date; 365-day calendars; zero discharge | Can climate-model output, records not starting on 1 January, or rivers that dry up be modelled? | Seasonal phase from the real date; `calendar: noleap`; θ = 0 in version 7, `min_theta_floor` for versions 4 and 8 | §2, §4, §5 |
+| Leave-one-year-out cross-validation | How well does a calibration predict years it was not fitted to? | Scores on held-out years, by month (`cv_bias_by_month`) and pooled | §11 |
+| Jackknife parameter intervals | How much do the parameters change with the years used? | A second estimate of parameter uncertainty, independent of the likelihood | §11 |
+| DE-MCMC with an autocorrelated error model | How precisely do the data fix each parameter, and what range of daily water temperature is plausible? | Parameter intervals and prediction bands that allow for errors persisting over days | §12 |
+| FORWARD prediction intervals | What range of water temperature is expected in another period or scenario? | Intervals from the chain plus simulated model error, for any input file | §13 |
+| Cross-validated interval coverage | Did the intervals hold as often as stated in years not used for calibration? | Coverage at each level, for days and 7- and 30-day means | §11 |
+| Conformal margins (optional) | How much wider must the intervals be at this site to hold as stated? | Margins from the held-out years' misses, checked out of sample (`inside_after`) | §11, §13 |
+| Exceedance probabilities | What is the chance that a yearly statistic (highest daily or 7-day mean, days above a threshold) exceeded a limit? | Probabilities from the saved simulations, judged by the Brier score and the PIT | §13 |
+| Cross-validated correction of yearly statistics | Is the model biased in yearly peaks and counts, and by how much? | The bias measured on held-out years, and its correction with its own uncertainty | §11, §13 |
+| Paired scenario comparisons | How much does an abstraction or a warmer climate change water temperature? | Differences from the same parameter draws in the same order, with a check that two runs are paired | §13 |
+| Sensitivity analysis | Which parameters does the fit depend on most, locally? | A one-at-a-time index around the best fit | §14 |
+| Filled series | What was the water temperature on days without a measurement? | `filled_water_temperature_*.csv`: measurements, with the model's value and range in the gaps | USER_GUIDE §8 |
+| Reproducibility and records | Can the run be repeated and audited? | `random_seed`; a summary of each run (settings, versions, seed, files) in `summary.md`; checks that chains, margins and scenario runs belong together | §8, §13 |
+| Python interface and figures | Can the steps be scripted and the results inspected? | `run`, `Model` (calibrate, check, predict) and `pyair2stream.plots` | USER_GUIDE §7 |
 
 ## 18. References
 
