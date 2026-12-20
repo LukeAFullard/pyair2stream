@@ -1242,7 +1242,9 @@ prediction range for a new river (Higgins et al., 2009). Without margins, the
 north-eastern United States rivers differed in their held-out years (τ = 3.8
 points for days; a new river 80–96%), and the British Columbia rivers did not
 (τ = 0). With the margins, a new river's 90% intervals for later-year days are
-expected to hold on 88–98% of days (V20; 88–97% in British Columbia). In the
+expected to hold on 88–98% of days (V20; 88–97% in British Columbia), but
+83–95% on 81 Swiss rivers (CAMELS-CH, an exploratory run not judged by
+criteria fixed in advance: `validation/reports/CAMELS_CH.md`). In the
 held-out years the margins make the rivers alike almost by construction, since
 each river's margin comes from its own other years; the later years are the
 test. With months as blocks, shifts shared by the months of one year are left

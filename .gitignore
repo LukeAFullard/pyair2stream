@@ -42,3 +42,13 @@ validation/work/
 
 # The paper's figures (paper/collect_figures.py copies them here)
 !paper/figures/*.png
+
+# LaTeX build files of the paper
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.toc
+paper/*.synctex.gz

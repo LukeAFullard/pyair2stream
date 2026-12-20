@@ -714,8 +714,11 @@ confidence interval of a pooled share, from resampling rivers and months (or
 years) together, is in each report: for later-year days in British Columbia
 with the margins, 86.4–94.0%. How far a single river can be from the pooled
 share is also in each report: with the margins, a new river's 90% band for
-later-year days is expected to hold on about 88–98% of days (V20), so check
-yours by cross-validation (`inside_after`).
+later-year days is expected to hold on about 88–98% of days in the
+north-eastern United States (V20), but 83–95% on 81 Swiss rivers (an
+exploratory run, [validation/reports/CAMELS_CH.md](../validation/reports/CAMELS_CH.md)).
+The range depends on the region, so check yours by cross-validation
+(`inside_after`).
 The north-eastern United States rivers (V20) were a test fixed in advance: the
 method was frozen after V19, and the pass criteria were written before any model
 was run on them. With the margins every criterion was met.

@@ -1,0 +1,732 @@
+% pyair2stream: supplement to the journal article (main.tex).
+%
+% Same conventions as main.tex: \prompt{...} says what a paragraph should do,
+% \fact{...} is a number from the repository. The derivations of S1 and S2 are
+% transcribed from examples/09_integrator_stability/README.md (sections 1-9, whose
+% numbers its run.py computes and checks) and docs/METHODS.md §12; if those change,
+% change these. The article cites labels here as S-<label>; this file cites the article's as
+% M-<label>.
+%
+% Build: see main.tex (the two documents are built together).
+
+\documentclass[11pt,a4paper]{article}
+\input{preamble}
+\externaldocument[M-]{main}   % the article's labels, as M-<label>
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\title{Supplement to: \pkg{} v\version: an open, tested Python implementation
+of the \aas{} river temperature model, with uncertainty quantification and
+cross-validation}
+\author{Luke Fullard}
+\date{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+% =========================================================================
+\section{Numerical stability of the integrators}
+\label{sec:stability}
+
+\prompt{One paragraph: what this section adds to Sect.~\ref{M-sec:stability} of
+the article (the derivation of each scheme's stability limit, the bound on
+growth that the package checks, and the experiments on the 30 published
+parameter sets). Every number comes from
+\repo{examples/09\_integrator\_stability/run.py}, which also checks the
+formulas against the package's own integrators.}
+
+\subsection{\texorpdfstring{$A$ and $B$}{A and B} of each model version}
+\label{sec:AB}
+
+Every version has the form $\mathrm{d}T_w/\mathrm{d}t = A(t) - B(t)\,T_w$
+(Eq.~\ref{M-eq:AB} of the article), with $A$ and $B$ in
+Table~\ref{tab:AB}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{$A$ and $B$ for each version. In versions 3 and 5 the stability of
+  a scheme is settled by one number; in versions 4, 7 and 8 it changes with
+  discharge.}
+  \label{tab:AB}
+  \small
+  \begin{tabular}{@{}cll@{}}
+    \toprule
+    Version & $A(t)$ & $B(t)$ \\
+    \midrule
+    3 & $a_1 + a_2T_a$ & $a_3$ \\
+    4 & $(a_1 + a_2T_a)/\theta^{a_4}$ & $a_3/\theta^{a_4}$ \\
+    5 & $a_1 + a_2T_a + a_6\cos(2\pi(t-a_7))$ & $a_3$ \\
+    7 & $a_1 + a_2T_a + \theta(a_5 + a_6\cos(2\pi(t-a_7)))$ & $a_3 + a_8\theta$ \\
+    8 & $[a_1 + a_2T_a + \theta(a_5 + a_6\cos(2\pi(t-a_7)))]/\theta^{a_4}$ & $(a_3 + a_8\theta)/\theta^{a_4}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\prompt{How $B$ follows discharge (Fig.~\ref{fig:b_discharge}): constant in
+versions 3 and 5; in version 4 it rises as flow falls when $a_4>0$ and as
+flow rises when $a_4<0$; in version 7 it rises in proportion to flow; in
+version 8, $B = a_3\theta^{-a_4} + a_8\theta^{1-a_4}$, so with $a_4<0$ (all
+three 2016 sets) it rises faster than flow, and with $0<a_4<1$ (all three
+2015 sets) both low and high flows raise it.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{b_against_discharge.png}
+  \caption{$B$ against discharge for each model version and river, 2016
+  parameters.}
+  \label{fig:b_discharge}
+\end{figure}
+
+\subsection{The amplification factor of one step}
+\label{sec:amplification}
+
+Two simulations that differ by $\delta_j$ on day $j$ differ by
+$\delta_{j+1} = R_j\,\delta_j$ on day $j+1$, because the equation is linear in
+$T_w$ (apart from the ice floor \texttt{Tice\_cover}). For the equation,
+$R = \exp(-B\Delta t)$. With $B$ the same on both days of a step and
+$\Delta t = 1$~day, each scheme's $R(z)$, $z = -B$, is that of
+Table~\ref{M-tab:rz} of the article; a scheme is stable while $\lvert R\rvert
+\le 1$ (Fig.~\ref{fig:amplification}). When $B$ changes from day to day,
+each scheme takes it from particular days (Table~\ref{tab:Rday}); the
+package computes these factors itself (\texttt{step\_amplification}), and on
+the real discharge of the three Swiss rivers they match its integrators'
+steps to \fact{$1.2\times10^{-15}$} over \fact{10\,997} steps.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Amplification factor of the step from day $j$ to day $j+1$, with
+  $B_j$ and $B_{j+1}$ the values on its two days.}
+  \label{tab:Rday}
+  \small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    \texttt{integrator} & $R_j$ \\
+    \midrule
+    \texttt{CRN} & $(1 - B_j/2)/(1 + B_{j+1}/2)$ \\
+    \texttt{EXP} & $\exp\!\left(-(B_j + B_{j+1})/2\right)$ \\
+    \texttt{RK4} & its four stages use $B_j$, twice $B$ at the mean discharge of the two days, then $B_{j+1}$ \\
+    \texttt{RK2} & $1 - B_j/2 - B_{j+1}(1 - B_j)/2$ \\
+    \texttt{EUL} & $1 - B_{j+1}$ (as in the Fortran, it uses the next day's inputs) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{amplification.png}
+  \caption{Amplification factor of each scheme against $B$, with the
+  equation's $\exp(-B)$, and values measured through the package (circles;
+  they match the formulas to \fact{$4\times10^{-15}$}).}
+  \label{fig:amplification}
+\end{figure}
+
+\prompt{Read the figure: four kinds of behaviour ($0<R<1$ decays as the
+equation does; $-1<R<0$ decays in a zigzag; $R<-1$ grows in a zigzag; $R>1$
+grows steadily). EXP is exact; CRN is close to the equation up to $B\approx1$,
+removes a difference completely at $B=2$, and zigzags above, never growing;
+RK4 and RK2 never damp as much as the equation and, past their limits, drift
+away smoothly; Euler zigzags above $B=1$ and grows above $B=2$.}
+
+\subsection{Where the limits come from: B-series}
+\label{sec:bseries}
+
+\prompt{The name clash: the \emph{B series} of the article (daily values of
+$B$) and a \emph{B-series} in numerical analysis, the expansion of one step
+over rooted trees, named after J.~C.~Butcher \citep{hairer1974,butcher2016,hairer2006}.}
+
+\paragraph{Runge--Kutta methods.} One step of an $s$-stage Runge--Kutta method
+for $y' = f(y)$ computes
+\begin{equation}
+  Y_i = y_n + \Delta t \sum_{j=1}^{s} a_{ij} f(Y_j) \quad (i = 1,\dots,s),
+  \qquad
+  y_{n+1} = y_n + \Delta t \sum_{i=1}^{s} b_i f(Y_i),
+  \label{eq:rk}
+\end{equation}
+with $c_i = \sum_j a_{ij}$ the point in the step at which stage $i$ takes the
+inputs. Four of the package's schemes are Runge--Kutta methods
+(Table~\ref{tab:butcher}); EXP is not, and uses the exponential itself.
+CRN is implicit ($a_{22}\neq0$); because the equation is linear in $T_w$, the
+package solves its implicit stage exactly. The package's Euler, like the
+Fortran's, takes the inputs at the end of the step ($c=1$), which changes
+nothing below.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Butcher tableaux (only the non-zero $a_{ij}$ are listed).}
+  \label{tab:butcher}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}llclll@{}}
+    \toprule
+    \texttt{integrator} & Method & Stages & $a_{ij}$ & $b_i$ & $c_i$ \\
+    \midrule
+    \texttt{EUL} & explicit Euler & 1 & none & $1$ & $0$ \\
+    \texttt{RK2} & Heun (explicit trapezoidal) & 2 & $a_{21}=1$ & $\tfrac12,\tfrac12$ & $0, 1$ \\
+    \texttt{CRN} & implicit trapezoidal (Lobatto IIIA) & 2 & $a_{21}=a_{22}=\tfrac12$ & $\tfrac12,\tfrac12$ & $0, 1$ \\
+    \texttt{RK4} & classical Runge--Kutta & 4 & $a_{21}=a_{32}=\tfrac12$, $a_{43}=1$ & $\tfrac16,\tfrac13,\tfrac13,\tfrac16$ & $0,\tfrac12,\tfrac12,1$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{The B-series of one step.} Expanded in powers of $\Delta t$, one
+step is a sum over rooted trees $t$,
+\begin{equation}
+  y_{n+1} = y_n + \sum_{t} \frac{\Delta t^{\lvert t\rvert}}{\sigma(t)}\,\Phi(t)\,F(t)(y_n),
+  \label{eq:bseries}
+\end{equation}
+where $\lvert t\rvert$ is the number of vertices (the order of the tree),
+$\sigma(t)$ a symmetry factor, $F(t)$ the elementary differential built from
+$f$ and its derivatives in the shape of the tree ($f$, $f'f$, $f''(f,f)$,
+\dots), and $\Phi(t)$ the method's elementary weight, a polynomial in the
+$a_{ij}$ and $b_i$ ($\sum_i b_i$, $\sum_i b_ic_i$, $\sum_i b_ic_i^2$,
+$\sum_{i,j} b_ia_{ij}c_j$, \dots). The exact solution has the same expansion
+with $\Phi(t) = 1/\gamma(t)$, $\gamma(t)$ being the product over the vertices
+of the size of the subtree each heads. A method has order $p$ if
+$\Phi(t) = 1/\gamma(t)$ for every tree of up to $p$ vertices
+(Table~\ref{tab:weights}, Fig.~\ref{fig:trees}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Elementary weights $\Phi(t)$ of the 8 rooted trees up to order 4
+  (exact fractions from \repo{examples/09\_integrator\_stability/run.py}); in
+  bold, the first trees each method gets wrong. So Euler has order 1, RK2 and
+  CRN order 2, RK4 order 4.}
+  \label{tab:weights}
+  \small
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    Tree & Order & exact, $1/\gamma$ & \texttt{EUL} & \texttt{RK2} & \texttt{CRN} & \texttt{RK4} \\
+    \midrule
+    $\tau$ & 1 & $1$ & $1$ & $1$ & $1$ & $1$ \\
+    $[\tau]$ & 2 & $1/2$ & $\mathbf{0}$ & $1/2$ & $1/2$ & $1/2$ \\
+    $[\tau,\tau]$ & 3 & $1/3$ & $0$ & $\mathbf{1/2}$ & $\mathbf{1/2}$ & $1/3$ \\
+    $[[\tau]]$ & 3 & $1/6$ & $0$ & $\mathbf{0}$ & $\mathbf{1/4}$ & $1/6$ \\
+    $[\tau,\tau,\tau]$ & 4 & $1/4$ & $0$ & $1/2$ & $1/2$ & $1/4$ \\
+    $[\tau,[\tau]]$ & 4 & $1/8$ & $0$ & $0$ & $1/4$ & $1/8$ \\
+    $[[\tau,\tau]]$ & 4 & $1/12$ & $0$ & $0$ & $1/4$ & $1/12$ \\
+    $[[[\tau]]]$ & 4 & $1/24$ & $0$ & $0$ & $1/8$ & $1/24$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{butcher_trees.png}
+  \caption{The 8 rooted trees up to order 4; the tall trees (chains) are
+  shaded.}
+  \label{fig:trees}
+\end{figure}
+
+\paragraph{Only the tall trees decide stability.} For the test equation
+$y' = -By$, $f$ is linear, so $f''$ and every higher derivative vanish, and
+every tree with a vertex of two or more children drops out of
+Eq.~\eqref{eq:bseries}. Only the chains of $k$ vertices remain, with
+$F = (-B)^k y$ and $\sigma = 1$, and the B-series collapses to a power series
+in $z = -B\Delta t$, the stability function
+\begin{equation}
+  R(z) = 1 + \sum_{k\ge1} \Phi(\text{chain}_k)\,z^k,
+  \qquad
+  \Phi(\text{chain}_k) = \mathbf{b}^{\mathsf{T}} \mathbf{A}^{k-1}\mathbf{1},
+  \label{eq:Rz}
+\end{equation}
+with $\mathbf{A} = (a_{ij})$, $\mathbf{b} = (b_i)$; for the exact solution
+the coefficients are $1/k!$ and $R(z) = \exp(z)$ (Table~\ref{tab:chains}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Coefficients $\Phi(\text{chain}_k)$ of the stability function.}
+  \label{tab:chains}
+  \small
+  \begin{tabular}{@{}cccccc@{}}
+    \toprule
+    $k$ & exact, $1/k!$ & \texttt{EUL} & \texttt{RK2} & \texttt{CRN} & \texttt{RK4} \\
+    \midrule
+    1 & $1$ & $1$ & $1$ & $1$ & $1$ \\
+    2 & $1/2$ & $0$ & $1/2$ & $1/2$ & $1/2$ \\
+    3 & $1/6$ & $0$ & $0$ & $1/4$ & $1/6$ \\
+    4 & $1/24$ & $0$ & $0$ & $1/8$ & $1/24$ \\
+    5 & $1/120$ & $0$ & $0$ & $1/16$ & $0$ \\
+    6 & $1/720$ & $0$ & $0$ & $1/32$ & $0$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Euler, RK2 and RK4 reproduce the first 2, 3 and 5 terms of $\exp(z)$ and stop,
+so their $R$ is a polynomial. CRN gives $\Phi(\text{chain}_k) = 2^{1-k}$, a
+geometric series:
+\begin{equation}
+  R_{\mathrm{CRN}}(z) = 1 + z\sum_{k\ge1}\left(\frac{z}{2}\right)^{k-1}
+  = 1 + \frac{z}{1 - z/2} = \frac{1 + z/2}{1 - z/2}.
+  \label{eq:crn}
+\end{equation}
+EXP gives every term, $1/k!$: its $R$ is $\exp(z)$.
+
+\paragraph{Consequences.}
+\begin{enumerate}
+  \item \emph{Every explicit Runge--Kutta method has a limit.} Explicit means
+  $a_{ij} = 0$ for $j \ge i$, so $\mathbf{A}$ is strictly lower triangular,
+  $\mathbf{A}^s = 0$, and $R$ is a polynomial of degree at most $s$, which
+  grows without bound as $B$ grows. No explicit Runge--Kutta method, of any
+  order, is stable for every $B$; only implicit (CRN) and exponential (EXP)
+  schemes can be.
+  \item \emph{The limits are where $\lvert R(-B)\rvert$ reaches 1.} Euler:
+  $1 - B = -1$ gives $B = 2$. RK2: $1 - B + B^2/2 = 1$ gives $B = 2$ (its $R$
+  never falls below $1/2$). RK4: $1 - B + B^2/2 - B^3/6 + B^4/24 = 1$, that is
+  \begin{equation}
+    B\left(B^3 - 4B^2 + 12B - 24\right) = 0,
+    \label{eq:rk4limit}
+  \end{equation}
+  whose real positive root is $B = \fact{2.7853}$ (the package uses 2.785).
+  \item \emph{Matching more terms is not being closer at large $B$.} RK4
+  matches $\exp(z)$ to the fourth power, so it is the most accurate at small
+  $B$, but its polynomial turns upwards past $B = \fact{1.6}$. CRN matches only
+  to the second power, yet $\lvert R(z)\rvert \le 1$ in the whole left
+  half-plane (A-stable); $R \to -1$ as $B\to\infty$, so it is not L-stable
+  and very fast components zigzag. EXP is exact for every $B$ (L-stable)
+  \citep{hairer1996,hochbruck2010}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\linewidth]{stability_regions.png}
+  \caption{Stability region $\lvert R(z)\rvert \le 1$ of each scheme in the
+  complex plane. The model's $z=-B\Delta t$ lies on the negative real axis;
+  the limits are where that axis leaves the region.}
+  \label{fig:regions}
+\end{figure}
+
+\prompt{One sentence: in the full model $A$ and $B$ change within the day,
+so the other trees matter too; they decide accuracy (Sect.~\ref{sec:rk4limit}),
+while stability depends on the tall trees alone.}
+
+\subsection{Growth over a stretch of days, and the bound for CRN}
+\label{sec:growth}
+
+Over days $m$ to $n$, a difference is multiplied by the product of the daily
+factors,
+\begin{equation}
+  G_{m,n} = \prod_{j=m}^{n-1} R_j ,
+  \label{eq:growth}
+\end{equation}
+which the package computes from the B series before a run: it warns when any
+day is above the scheme's limit, and stops when the largest
+$\lvert G_{m,n}\rvert$ over all stretches exceeds 100 or more than 10\% of
+days are above the limit (\texttt{stability\_max\_growth},
+\texttt{stability\_error\_fraction}; Sect.~\ref{sec:safeguards}). For CRN the product telescopes: with
+$R_j = (1 - B_j/2)/(1 + B_{j+1}/2)$,
+\begin{equation}
+  G^{\mathrm{CRN}}_{m,n}
+  = \frac{1 - B_m/2}{1 + B_n/2}\prod_{j=m+1}^{n-1}\frac{1 - B_j/2}{1 + B_j/2}.
+  \label{eq:telescope}
+\end{equation}
+Each factor of the product lies in $[-1, 1]$ for $B_j \ge 0$, and
+$1 + B_n/2 \ge 1$, so
+\begin{equation}
+  \lvert G^{\mathrm{CRN}}_{m,n}\rvert \le \lvert 1 - B_m/2\rvert
+  \le \max\!\left(1,\; \tfrac{1}{2}B_{\max} - 1\right)
+  \label{eq:crnbound}
+\end{equation}
+however long the stretch: a single step can amplify a difference when $B$
+falls sharply (the day after a flood peak), but the growth cannot compound.
+With the published parameters it grew at most \fact{2.6 times} (Mentue,
+version 8), and at most \fact{1.5 times} in the scenario flows of
+Sect.~\ref{sec:flows}. EXP never lets a difference grow.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{what_predicts_a_wrong_run.png}
+  \caption{What predicts a wrong run: the share of days above the limit
+  (left) and the largest growth over a stretch of days (right), for the 90
+  explicit-scheme runs.}
+  \label{fig:predicts}
+\end{figure}
+
+\prompt{Read Fig.~\ref{fig:predicts}: of the runs whose difference could
+grow more than 1,000 times, \fact{46 of 47} were more than 1~°C off or
+diverged; where it could grow at most 10 times, every RK2 run and every RK4
+run but one (the calibration of Sect.~\ref{sec:rk4limit}) stayed within
+\fact{0.34~°C}. The share of days above the limit predicts less well, which
+is why the check uses the growth. Describe the failures of
+Fig.~\ref{M-fig:failure} of the article: Euler flips between 0 and \fact{25~°C}
+on the Rh\^one; RK4 sits at 0~°C for five months on the Dischmabach; a check
+on the output (not finite, or above \SI{60}{\celsius}) misses them.}
+
+\subsection{The B series of the published parameters}
+\label{sec:published}
+
+\begin{table}[htbp]
+  \centering
+  \caption{$B$ (per day) on the calibration record, 2016 parameters
+  \citep{piccolroaz2016}. \fact{From
+  \repo{examples/09\_integrator\_stability}, section 2;
+  \texttt{output/B\_series\_statistics.csv} has the 2015 sets too.}}
+  \label{tab:bstats}
+  \small
+  \begin{tabular}{@{}lcrrrrrrrr@{}}
+    \toprule
+    River & Version & $a_3$ & $a_4$ & $a_8$ & median & 99th pct & largest & $B>2$ & $B>2.785$ \\
+    \midrule
+    Mentue & 3 & 0.639 & & & 0.64 & 0.64 & 0.64 & 0\% & 0\% \\
+    Mentue & 4 & 0.593 & 0.200 & & 0.65 & 0.95 & 1.08 & 0\% & 0\% \\
+    Mentue & 5 & 1.010 & & & 1.01 & 1.01 & 1.01 & 0\% & 0\% \\
+    Mentue & 7 & 0.905 & & 0.361 & 1.13 & 3.23 & 9.69 & 4.8\% & 1.7\% \\
+    Mentue & 8 & 1.060 & $-0.158$ & 0.450 & 1.25 & 5.32 & 19.9 & 12.8\% & 5.3\% \\
+    Rh\^one & 3 & 2.565 & & & 2.56 & 2.56 & 2.56 & 100\% & 0\% \\
+    Rh\^one & 4 & 2.913 & $-0.337$ & & 2.48 & 4.31 & 5.65 & 93.2\% & 39.0\% \\
+    Rh\^one & 5 & 2.966 & & & 2.97 & 2.97 & 2.97 & 100\% & 100\% \\
+    Rh\^one & 7 & 0.365 & & 2.742 & 2.07 & 9.17 & 20.0 & 52.1\% & 38.7\% \\
+    Rh\^one & 8 & 0.374 & $-0.191$ & 3.139 & 2.12 & 13.1 & 33.3 & 53.1\% & 41.3\% \\
+    Dischmabach & 3 & 2.477 & & & 2.48 & 2.48 & 2.48 & 100\% & 0\% \\
+    Dischmabach & 4 & 3.785 & $-0.725$ & & 2.49 & 10.8 & 17.0 & 59.8\% & 47.3\% \\
+    Dischmabach & 5 & 4.617 & & & 4.62 & 4.62 & 4.62 & 100\% & 100\% \\
+    Dischmabach & 7 & 2.552 & & 1.295 & 3.28 & 8.03 & 12.8 & 100\% & 98.8\% \\
+    Dischmabach & 8 & 2.658 & $-0.530$ & 1.305 & 2.50 & 17.6 & 38.9 & 59.9\% & 47.6\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\prompt{Read Table~\ref{tab:bstats} and Fig.~\ref{M-fig:bseries} of the
+article: on the Rh\^one and the Dischmabach the 2016 (CRN) parameters put $B$
+above 2 on at least half of the days in every version; floods drive it to
+\fact{39 per day} on the Dischmabach, \fact{33} on the Rh\^one and
+\fact{20} on the Mentue; the 2015 sets, calibrated with RK4, stay under RK4's
+limit.}
+
+\subsection{Every scheme with every published parameter set}
+\label{sec:every}
+
+\prompt{Each of the 30 published sets run with each scheme, against a
+solution with 96 steps per day (Fig.~\ref{fig:every}). CRN stays within
+\fact{0.10}, EXP within \fact{0.21~°C} RMS. With the 2016 (CRN) parameters
+the stability check stops RK4 for \fact{10 of 15} sets, RK2 and Euler for
+\fact{12}. The Fortran runs these without warning: in V1 both programs
+diverge on the same days. Even where stable, Euler is \fact{0.45--0.98~°C}
+RMS from the equation (V6: up to \fact{4.5~°C} on single days).}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{every_integrator_every_version.png}
+  \caption{RMS difference of each scheme from the fine-step solution, for
+  the 30 published parameter sets, and the package's response.}
+  \label{fig:every}
+\end{figure}
+
+\subsection{A calibration learns its scheme}
+\label{sec:rk4limit}
+
+\prompt{The parameters absorb a scheme's behaviour, so they belong to it: the
+2015 (RK4) parameters run with CRN differ from the published errors by up to
+\fact{0.32~°C} (V13); the 2016 (CRN) parameters diverge outright with RK4 in
+\fact{8 of 15} sets (V2). A calibration with RK4 keeps $B$ under RK4's limit,
+and can do more: on the Dischmabach, version 5, $a_3 = $ \fact{2.768},
+\fact{0.6\%} under the limit, where RK4 leaves \fact{97\%} of a difference in
+place each day against the equation's \fact{6\%}. With RK4 the fit is
+\fact{0.70~°C} RMSE; the same equation solved exactly gives \fact{0.97~°C},
+the difference lying in winter, where RK4's slow decay holds the water above
+the ice floor (Fig.~\ref{fig:rk4limit}). The calibration fitted a
+numerical effect; a warning sign for users is a calibrated $B$ just under an
+explicit scheme's limit.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{rk4_calibration_near_its_limit.png}
+  \caption{Dischmabach, winter 2005--2006, 2015 parameters (version 5): RK4
+  keeps the water above 0~°C; the equation solved exactly does not.}
+  \label{fig:rk4limit}
+\end{figure}
+
+\subsection{Stable on the record, unstable in a scenario}
+\label{sec:flows}
+
+\prompt{In versions 4, 7 and 8 stability depends on discharge, so it can be
+lost in exactly the runs a decision rests on. With the 2015 version 8
+parameters and the recorded flow scaled by 0.1 to 3
+(Table~\ref{tab:flows}, Fig.~\ref{fig:flows}): on the Rh\^one, RK4 is
+within \fact{0.02~°C} on the recorded flow but diverges at a tenth of it; on
+the Mentue, doubled flows put RK4 \fact{0.50~°C} off. CRN stays within
+\fact{0.14~°C}, EXP within \fact{0.22~°C} in every case.}
+
+\begin{table}[htbp]
+  \centering
+  \caption{2015 version 8 parameters with the recorded discharge scaled:
+  RMS difference from the fine-step solution (°C), and the package's
+  response. \fact{From \repo{examples/09\_integrator\_stability}, section 8.}}
+  \label{tab:flows}
+  \small
+  \begin{tabular}{@{}cllll@{}}
+    \toprule
+    Flow $\times$ & Mentue RK4 & Mentue RK2 & Rh\^one RK4 & Rh\^one RK2 \\
+    \midrule
+    0.1 & 0.03 & 0.30 & diverged, stopped & diverged, stopped \\
+    0.2 & 0.02 & 0.26 & 0.07 & 0.84, warned \\
+    0.5 & 0.02 & 0.24, warned & 0.02 & 0.21 \\
+    1 (recorded) & 0.04, warned & 0.28, warned & 0.02 & 0.13, warned \\
+    1.5 & 0.16, warned & 0.57, warned & 0.01 & 0.10, warned \\
+    2 & 0.50, stopped & 0.98, stopped & 0.01 & 0.80, stopped \\
+    3 & diverged, stopped & diverged, stopped & 0.01, warned & 3.32, stopped \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{scenario_flows.png}
+  \caption{Scenario flows: RMS difference of each scheme from the fine-step
+  solution against the flow factor.}
+  \label{fig:flows}
+\end{figure}
+
+\subsection{Safeguards}
+\label{sec:safeguards}
+
+\prompt{What \pkg{} does, in full: CRN is the default; choosing an explicit
+scheme prints a note; before a run it reports the share of days above the
+limit and the largest growth (Eq.~\ref{eq:growth}), warns if any day is
+above the limit, and stops above a growth of 100 or more than 10\% of days
+above the limit; after a run it stops
+on non-finite or implausible output; a FORWARD run refuses parameters
+calibrated with another scheme; in DE-MCMC and prediction ensembles, unstable
+draws are dropped and counted. Source: \repo{docs/METHODS.md} §6 and §15;
+example 09, section 9.}
+
+% =========================================================================
+\section{Error model and DE-MCMC}
+\label{sec:uq}
+
+\subsection{The likelihood and the effective number of observations}
+\label{sec:likelihood}
+
+With $e_t$ the errors on the $n$ scored days and an AR(1) correlation $\rho$,
+the default (least-squares) likelihood of the article,
+Eq.~\eqref{M-eq:likelihood}, uses $n_\mathrm{eff} = n/F$ with
+\begin{equation}
+  F = 1 + \frac{2}{n}\sum_{i<j} \rho^{\lvert t_i - t_j\rvert},
+  \label{eq:F}
+\end{equation}
+the variance of the mean of the scored errors relative to independent ones,
+summed over all pairs of scored days, so days on either side of a gap are
+related, but less than consecutive days. For $n$ consecutive days
+\begin{equation}
+  F \to \frac{1+\rho}{1-\rho},
+  \qquad
+  n_\mathrm{eff} \to n\,\frac{1-\rho}{1+\rho},
+  \label{eq:Flimit}
+\end{equation}
+the usual effective number of independent observations of AR(1) errors
+\citep{bayley1946}; for a few years of complete data the two differ by well
+under 1\%. Replacing the error size by its best estimate gives the same
+result as integrating it out under the prior $p(\sigma)\propto 1/\sigma$.
+
+\paragraph{Weekly or monthly scoring.} Each scored value is then the mean of a
+block of $m$ days, and block means $k$ blocks apart have correlation
+$r_b\,\rho^{m(k-1)}$, with $r_b = g_m(\rho)$ the correlation of the means of
+two adjacent $m$-day blocks of AR(1) errors,
+\begin{equation}
+  g_m(\rho) = \frac{\sum_{d=1}^{2m-1} \left(m - \lvert d - m\rvert\right)\rho^d}
+                   {m + 2\sum_{k=1}^{m-1} (m - k)\,\rho^k},
+  \label{eq:gm}
+\end{equation}
+(numerator: the covariance of the two block sums over the variance of one
+day, with $m - \lvert d-m\rvert$ pairs of days $d$ apart; denominator: the
+variance of one block sum, likewise scaled). For $n$ consecutive blocks
+$F \to 1 + 2r_b/(1-\rho^m)$, which is $(1+\rho)/(1-\rho)$ for $m = 1$. Using
+the daily $n_\mathrm{eff}$ for block means would make parameter intervals
+\fact{1.6--4.4} times too wide for $\rho = 0.5$--$0.95$.
+
+\paragraph{How \texorpdfstring{$\rho$}{rho} is estimated.}\leavevmode\par
+\prompt{Real errors have two memories (a
+steep fall over one or two days, then a slow decay over weeks), which one
+AR(1) cannot reproduce, so $\rho$ is chosen for the aggregates it is used for.
+Define $\rho_1$ (lag-one correlation of daily errors) and $\rho_7$, the
+solution of $g_7(\rho_7) = r_7$, with $r_7$ the correlation of the mean
+errors of adjacent weeks over every start day; $g_m$ is strictly increasing
+on $[0,1)$, so the solution is unique. The default is
+$\rho = \max(\rho_1,\rho_7)$. Values: $g_7(0.86) = 0.52$; on the Mentue,
+$r_7 = 0.52 \pm 0.05$ gives $\rho_7 = 0.86 \pm 0.02$. Evidence that the
+weekly scale is needed: V4, V18 \citep{mcinerney2020}. Source:
+\repo{docs/METHODS.md} §12, ``Error persistence''.}
+
+\paragraph{The exact AR(1) likelihood.} With a scored day $d$ days after the
+previous one, errors are turned into independent innovations,
+\begin{equation}
+  u_0 = e_0\sqrt{1-\rho^2},
+  \qquad
+  u_t = \left(e_t - \rho^{d} e_{t-d}\right)\sqrt{\frac{1-\rho^2}{1-\rho^{2d}}},
+  \label{eq:exact}
+\end{equation}
+and $\log L = -\tfrac{n}{2}\ln(\sum u_t^2/n) + \sum \ln(\text{scale factors})$.
+\prompt{Say why it is not the default: it weighs day-to-day changes in the
+error far more than its level, and on real rivers it moved the parameters to
+slightly worse, cooler predictions \citep{evin2014}. The independent-error
+likelihood understates parameter uncertainty and makes intervals for
+multi-day quantities far too narrow.}
+
+\subsection{Sampling and convergence}
+\label{sec:mcmc}
+
+\prompt{Walkers (default 32, at least twice the fitted parameters) start
+within 0.1\% of each bound range of the DE optimum and are advanced by
+\texttt{emcee}'s differential-evolution move \citep{terbraak2006,foremanmackey2013}
+rather than the stretch move \citep{goodman2010}, which mixes much more slowly
+on the correlated \aas{} posteriors; the DE move passes a known-answer
+correlated-Gaussian check (\texttt{DESnookerMove} fails it in \texttt{emcee}
+3.1.6). Blocks of 1,000 steps (at least 2,000); burn-in
+$\max(0.3n, 5\tau)$; stop when post-burn-in steps $\ge 50\tau$ and
+split-$\hat R < 1.01$ for every parameter \citep{gelman2013}, or at the step
+limit (default 20,000); thin by half the shortest $\tau$. Answer the likely
+reviewer questions: (i) split-$\hat R$ across coupled ensemble walkers is
+optimistic relative to independent chains, hence the known-answer check and
+the strict $50\tau$ rule; (ii) $\sigma$ and $\rho$ are plug-in estimates fixed
+at the DE optimum, not sampled; (iii) one $\rho$ is a pragmatic
+approximation compared with two-component or seasonally heteroscedastic
+error models \citep{mcinerney2020}. Source: \repo{docs/METHODS.md} §12; the
+V15 long chain (\repo{validation/reports/V15\_long\_chain.md}).}
+
+% =========================================================================
+\section{Cross-validation, yearly corrections and conformal margins}
+\label{sec:cv}
+
+\subsection{Correcting yearly statistics}
+\label{sec:yearly}
+\prompt{The bias of each yearly statistic in the held-out years, and its
+correction, in the manner of model output statistics \citep{glahn1972}
+(\repo{docs/METHODS.md} §13; V11). An additive shift, with Student-$t$
+uncertainty on its mean, suits temperature peaks; for counts of days above a
+threshold it moves only the mean, not the spread or the truncation at zero,
+which contributes to the under-coverage of counts in British Columbia (V18).
+Jackknife intervals for the parameters across folds \citep{kunsch1989}:
+give the formula from \repo{docs/METHODS.md} §11.}
+
+\subsection{Conformal margins}
+\label{sec:conformal}
+\prompt{Definition: the margin is the plain $L$ quantile of the held-out
+scores (how far each held-out year's measurements fell outside its
+interval), each year weighted equally \citep{vovk2005,lei2018,romano2019}.
+Why there is no exact finite-sample guarantee: split conformal prediction
+uses the $(n+1)/n$ correction and needs at least $L/(1-L)$ exchangeable
+held-out years (9 for 90\%, 19 for 95\%); the margins have neither, so their
+out-of-sample behaviour is checked instead (\texttt{inside\_after}, V19,
+V20). One margin serves all seasons, and exchangeability of years fails under
+a trend in climate or catchment \citep{oliveira2024}; the regional check
+shows the consequence (Sect.~\ref{sec:regional}).}
+
+% =========================================================================
+\section{The validation suite in detail}
+\label{sec:validation}
+
+\prompt{For each check of Table~\ref{M-tab:validation} of the article, one
+paragraph: question, method, pass criterion (as stated in its report, before
+the result), result, and what a failure means for a user. Source:
+\repo{validation/README.md}, \repo{validation/REPORT.md} and
+\repo{validation/reports/V*.md}. Group them as the table does. A table of
+every criterion lets a reader see they were set before the results.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{V1_max_difference.png}
+  \caption{Largest difference from the Fortran original, by model version
+  and integrator (V1).}
+  \label{fig:v1}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{V15_british_columbia.png}
+  \caption{Published and recomputed simulations, 23 rivers in British
+  Columbia (V15); the river whose record starts on 1~November is ten months
+  out of phase in the original.}
+  \label{fig:v15}
+\end{figure}
+
+\subsection{Pooling coverage across rivers}
+\label{sec:pooling}
+\prompt{Coverage pooled over rivers is given with a two-way bootstrap
+interval, rivers and time blocks resampled together, because rivers share
+their weather \citep[pigeonhole bootstrap;][]{owen2007}. Whether rivers
+differ by more than chance: each river's share and its sampling variance
+(from the spread of its blocks) combined as in a random-effects
+meta-analysis, giving Cochran's $Q$, $I^2$, the SD of the rivers' true shares
+and a 95\% prediction range for a new river
+\citep{dersimonian1986,higgins2009}. Caveats: pooling raw proportions near
+0.90--0.95 slightly favours high-coverage rivers compared with a logit or
+Freeman--Tukey transform, and the prediction range is truncated at $[0,1]$;
+with months as blocks the sampling variance leaves out shifts shared by the
+months of a year, so years as blocks are the better test. Source:
+\repo{validation/common.py} (\texttt{pigeonhole\_interval},
+\texttt{heterogeneity}).}
+
+% =========================================================================
+\section{The CAMELS-CH regional check in detail}
+\label{sec:regional}
+
+\prompt{Method: every CAMELS-CH gauge with water temperature and at least 3
+complete years (at least 180 measured days), \fact{81} of the \fact{86}
+matched gauges \citep{hoege2023camelsch,hoege2025camelschdata,nascimento2025camelschchem};
+the notebook's defaults: version 8, Crank--Nicolson, NSE objective, DE then
+DE-MCMC of at most 20\,000 steps without strict convergence, AR(1) errors,
+year-by-year cross-validation with conformal margins, and the last quarter of
+each record's complete years held out from 1~January of the first held-out
+year. Zero-flow days in held-out years are left out as gaps. The per-day
+counts are rebuilt from each river's envelopes and match the package's at
+every river (\repo{validation/camels\_ch\_regional.py}). Cost: \fact{5.3~min}
+per river (median), \fact{12} core-hours in all.}
+
+\prompt{Skill: held-out RMSE \fact{\SI{0.87}{\celsius}} (median;
+\fact{0.29--1.80}), \fact{\SI{0.06}{\celsius}} above calibration, ranked like
+the cross-validation RMSE (Spearman \fact{0.90}). NSE falls with elevation
+(\fact{$\rho=-0.77$}), RMSE does not (\fact{$+0.04$}), and the standard
+deviation of the measured temperature falls with elevation
+(\fact{$-0.55$}). The largest errors (\fact{1.3--\SI{1.8}{\celsius}}) are
+just below large lakes: the Rh\^one at Gen\`eve and Chancy, the Rhine at
+Neuhausen, the Linth at Weesen, the Limmat at Baden, the Aare at
+Ringgenberg. CAMELS-CH has no lake flag, so this grouping is by map and
+should be stated as such. \fact{77 of 81} chains converged in 20\,000 steps;
+\fact{3 of the 4} that did not are on such rivers.}
+
+\prompt{Intervals: on \fact{189\,306} held-out days the 90\% intervals held
+\fact{87.3\%} (\fact{85.4--89.0\%}) without the margins and \fact{87.5\%}
+(\fact{85.7--89.2\%}) with them (rivers and months resampled), and
+\fact{82.4\%} in June--August. The margins change little because
+cross-validation found these intervals close to their level (median river
+\fact{89.6\% $\to$ 89.9\%}). \fact{33 of 81} rivers hold less than 88\%,
+\fact{9} less than 85\% (lowest \fact{63\%}, Ruggell). Between rivers, with
+the margins and years as blocks: $I^2$ \fact{79\%}, SD of the true shares
+\fact{3.1 points}, a new river \fact{83--95\%}, against \fact{88--98\%} in
+V20. The margins assume held-out errors exchangeable with the
+cross-validation errors; a shift in the later years (warming, a changed
+regulation upstream) breaks that.}
+
+\prompt{Parameters: best fits at a bound for $a_4$ (\fact{8} rivers) and
+$a_6$ (\fact{2}); the 90\% posterior of $a_4$, $a_5$ and $a_6$ spans about
+\fact{a quarter to a third} of its allowed range. Largest $|\rho|$ with a
+catchment attribute \fact{0.57} ($a_3$ with catchment area; $a_2$ with
+glacier fraction; $a_6$ and $a_8$ rise with elevation); of \fact{156}
+Spearman tests \fact{72} have $p<0.05$, \fact{55} have Benjamini--Hochberg
+$q<0.05$ \citep{benjamini1995}, \fact{26} survive Bonferroni. Tables:
+\repo{validation/results/CAMELS\_CH\_*.csv}.}
+
+% =========================================================================
+\section{Software, workflow and an example settings file}
+\label{sec:software}
+
+\prompt{The full list of checks on inputs and runs (\repo{docs/METHODS.md}
+§15), the files a run writes, and how a run is repeated from its recorded
+settings. A complete \texttt{settings.yaml} from example 03 or 08,
+annotated.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\linewidth]{peak_7day_mean.png}
+  \caption{Example 03, the Mentue: highest 7-day mean of each year, with the
+  predicted range, the corrected range and the measurement.}
+  \label{fig:example}
+\end{figure}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
