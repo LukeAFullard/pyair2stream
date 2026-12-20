@@ -42,6 +42,52 @@
   full run, at one commit (about 5 hours on 4 cores).
 - **README and documentation** quote the coverages of this run with their
   confidence intervals, and V20.
+- **MCMC convergence counts only the steps after burn-in.** A DE-MCMC run now
+  stops as converged when the steps kept after burn-in (not all steps) are at
+  least 50 times the longest autocorrelation time, with split-R̂ below 1.01.
+  Runs therefore need about 70 autocorrelation times in all instead of 50.
+  `convergence_rule` in `MCMC_chain_*_meta.json` says "post-burn-in steps".
+- **Jackknife standard errors when not every year is held out.** With m of
+  the record's n years held out (`skip_first_year`, `min_train_years`, or years
+  with too few observations), SE² is now (n − 1)² / [n (m − 1)] · Σ (θᵢ − θ̄)²,
+  the spread of the m folds with the usual m − 1 correction, instead of
+  (n − 1)/m · Σ (θᵢ − θ̄)², which was slightly too small. When every year is
+  held out (m = n, the default) nothing changes. `jackknife_rows` raises
+  `ValueError` for fewer than 2 folds or for `n_blocks` smaller than the number
+  of folds.
+- **Validation figures quoted in the documentation predate these two
+  changes.** They come from the full run at commit 0f7b994 (see
+  `validation/REPORT.md`). Affected until the validation is run again: the
+  numbers of DE-MCMC runs that converged, and after how many steps (V4, V15,
+  V15 supplement, V18, V20; `docs/PUBLISHED_RESULTS.md`), and the jackknife
+  intervals of runs that skip the first year (V11, V14, V15). With
+  `skip_first_year` alone the jackknife standard errors grow by about 1% for
+  8 years.
+
+### Fixed
+- **Scores of earlier runs are no longer reported as this run's.** `run()`
+  and the summary read `goodness_of_fit_*.csv` and `cv_results.csv` only if
+  this run wrote them, as already for the other files of a shared output
+  folder.
+- **`largest_growth` with an infinite step.** A step that multiplies a
+  difference by an infinite factor now gives an infinite growth; before, it
+  was treated like a factor of 0 and ended the stretch.
+- **`scored_error_variance_factor` at rho near 0.** Weekly or monthly scoring
+  with a residual correlation of 0, or very small, no longer divides by zero;
+  the result is unchanged otherwise.
+- **DE-MCMC notes when `uncertainty_options.ar1_rho` is set.** It applies only
+  to FORWARD runs; DE-MCMC estimates rho from the calibration residuals, and
+  now says so instead of ignoring the setting silently.
+
+### Housekeeping
+- Test files named after audit reports renamed by subject
+  (`test_report08_aggregation.py` → `test_aggregation.py`,
+  `test_report08_e2e_cli.py` → `test_e2e_cli.py`,
+  `test_report06_diagnostics_and_plots.py` → `test_diagnostics_and_plots.py`,
+  `test_report04_uncertainty_and_mcmc.py` → `test_mcmc_and_ensembles.py`,
+  `test_report07_reproducibility.py` → `test_reproducibility.py`), and comments
+  pointing to the removed `docs/audit/` reports rewritten.
+- `.dayofyear` replaced by `.day_of_year` (pandas ≥ 1.1).
 
 ## [0.5.1] - 2026-10-09
 

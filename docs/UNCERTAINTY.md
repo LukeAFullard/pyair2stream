@@ -1197,8 +1197,9 @@ warns when it finds one (V4, cases J and K).
 
 The walk must run long enough to forget its starting point and to visit the
 plausible region thoroughly. pyair2stream checks two standard diagnostics: the
-run must be at least 50 times longer than the **autocorrelation time** (how many
-steps it takes the walk to produce a new, independent sample), and **split-R̂**
+part of the run kept after burn-in must be at least 50 times longer than the
+**autocorrelation time** (how many steps it takes the walk to produce a new,
+independent sample), and **split-R̂**
 (whether different walkers and different halves of the run agree) must be below
 1.01. The walk runs in blocks of 1,000 steps (at least 2,000) until both hold,
 or until `optimization.mcmc_steps` (default 20,000) is reached. The first part

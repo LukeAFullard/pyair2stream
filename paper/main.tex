@@ -451,8 +451,8 @@ largest $B$ and the share of days above each limit could go in the appendix.}
 \subsection{Every scheme with every published parameter set}
 \prompt{Each of the 30 published sets run with each scheme, against a solution
 with 96 steps per day. CRN stays within \fact{0.10}, EXP within \fact{0.21~°C}
-RMS. With the 2016 (CRN) parameters, RK4 fails stability checks or exceeds \SI{1}{\celsius} error for \fact{10 of 15} sets, RK2 and
-Euler for \fact{12}. The Fortran runs these without warning: in V1 both
+RMS. With the 2016 (CRN) parameters, the stability check stops RK4 for
+\fact{10 of 15} sets, RK2 and Euler for \fact{12}. The Fortran runs these without warning: in V1 both
 programs diverge on the same days.}
 
 \begin{figure}[htbp]
@@ -656,10 +656,13 @@ under-coverage seen for counts in British Columbia (V18).}
 \subsection{Conformal margins}
 \prompt{Optional margins widen an interval by the amount held-out years fell
 outside it \citep{vovk2005,lei2018,romano2019}; state the exchangeability
-caveat \citep{oliveira2024} and the finite-sample caveat (exact finite-sample
-guarantees require at least $L/(1-L)$ independent blocks, i.e.\ 9 years for
-90\% and 19 for 95\%, so short records yield approximate margins whose
-out-of-sample behaviour must be checked via \texttt{inside\_after} and V20).
+caveat \citep{oliveira2024} and the finite-sample caveat: the margin is the
+plain $L$ quantile of the held-out scores, each year weighted equally,
+without the $(n+1)/n$ correction of split conformal prediction, so it
+carries no exact finite-sample guarantee (that would need at least
+$L/(1-L)$ exchangeable held-out years, 9 for 90\% and 19 for 95\%, and
+the correction); its out-of-sample behaviour is checked instead
+(\texttt{inside\_after}, V19, V20).
 Also note that margins are stationary across seasons and assume future
 climate/catchment error structure resembles the held-out years. Evidence: V19
 and V20.}
