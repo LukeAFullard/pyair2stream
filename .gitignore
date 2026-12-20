@@ -39,3 +39,6 @@ validation/work/
 
 # Downloaded wheels
 *.whl
+
+# The paper's figures (paper/collect_figures.py copies them here)
+!paper/figures/*.png
