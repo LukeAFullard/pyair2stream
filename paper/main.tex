@@ -3,7 +3,8 @@
 % Structure only. The text is yours to write. Each \prompt{...} says what a
 % paragraph should do and points to its evidence in the repository; each
 % \fact{...} is a number taken from the repository (validation/REPORT.md, full
-% run of 2026-10-11, pyair2stream 0.5.1, every check at one commit). Rerun the validation suite on the release
+% run of 2026-12-20 at commit 156559e, pyair2stream 0.5.1, every check at one
+% commit; checked against it on 2026-12-20). Rerun the validation suite on the release
 % you submit and update every \fact before submission.
 %
 % Build:  cd paper && latexmk -pdf main.tex      (or pdflatex, bibtex, pdflatex x2)
@@ -86,7 +87,7 @@ suite with criteria stated in advance, against the Fortran, three published
 studies and 56 rivers across Switzerland (3), British Columbia (23) and the
 north-eastern United States (30);
 (5) the main findings, including the failures (intervals hold at
-\fact{87--90\%} for a stated 90\% on held-out data; too narrow on the hottest
+\fact{85--91\%} for a stated 90\% on held-out data; too narrow on the hottest
 days and on some British Columbia rivers, which the optional conformal
 margins correct; one published calibration found to have its seasonal
 cycle ten months out of phase);
@@ -701,7 +702,7 @@ Table~\ref{tab:validation} is the map of this section.}
 \begin{table}[htbp]
   \centering
   \caption{The validation suite (\repo{validation/REPORT.md}; run of
-  2026-10-11, \pkg{} \version). \fact{Update the results for the release submitted.}}
+  2026-12-20, \pkg{} \version). \fact{Update the results for the release submitted.}}
   \label{tab:validation}
   \small
   \begin{tabularx}{\linewidth}{@{}llXc@{}}
