@@ -2,7 +2,8 @@
 
 This is a working note for the author, not package documentation. For each
 question it gives the evidence already in the repository, the answer the paper
-should give, and where in `main.tex` to give it. Numbers come from the full
+should give, and where in `main.tex` (the article) or `supplement.tex` (its
+supplement, Sects. S1–S6) to give it. Numbers come from the full
 validation run at commit 156559e (`validation/REPORT.md`), made after the
 changes to the MCMC convergence rule and the jackknife formula; it reproduces
 every result of the earlier run at 0f7b994 (see `CHANGELOG.md`, Unreleased).
@@ -126,14 +127,15 @@ held-out scores, each year weighted equally, without the (n + 1)/n correction.
 Answer: no exact finite-sample guarantee; the margins are checked out of
 sample instead (`inside_after`, V19, V20). Exchangeability of years fails
 under a trend in climate or in the catchment, and one margin is used for all
-seasons. Both are stated in the Conformal margins prompt.
+seasons. Both are stated in a sentence in the article (Conformal margins) and
+in full in the supplement (S3.2).
 
 **13. "Pooling coverage across rivers."**
 Evidence: two-way (pigeonhole) bootstrap intervals; random-effects
 meta-analysis of rivers (Cochran's Q, I², prediction range for a new river).
 Answer: pooling raw proportions near 0.9 slightly favours high-coverage
 rivers compared with a logit transform; the prediction range is truncated at
-[0, 1]. Say this in one sentence (already in the prompt).
+[0, 1]. Said in the supplement (S4.1, Pooling coverage across rivers).
 
 **14. "Are the exceedance probabilities reliable?"**
 Evidence: V9 fails: on real rivers the 90% ranges of yearly statistics held in
@@ -193,15 +195,25 @@ Answer: as in the Discussion prompt.
   against the validation run at 156559e, the example READMEs and the test
   count; one was corrected (the abstract's 87–90% coverage on held-out data,
   which had no source, is now 85–91%: V5, V18, V19 and V20 without margins).
-  Check them again if the code changes before submission, then remove the
-  markers.
+  Many of them now sit in `supplement.tex`, moved unchanged when the paper was
+  split. The supplement adds values transcribed from
+  `examples/09_integrator_stability/README.md` (the B statistics table, the
+  RK4 limit 2.7853, the 10,997 steps matched to 1.2 × 10⁻¹⁵) and
+  `docs/METHODS.md` §12 (intervals 1.6–4.4 times too wide); check those
+  against the example's `run.py` output. Check every value again if the code
+  changes before submission, then remove the markers.
 - The `\fact{}` values of the regional check (Sect. sec:regional) come from
   `validation/reports/CAMELS_CH.md` (notebook run of 2026-12-20 at 48861c1),
   not from the validation suite; rerun the notebook and
   `validation/camels_ch_regional.py` with the release submitted.
-- Turn the 62 `\prompt{}` blocks into text.
-- Figures: `main.tex` includes the copies in `paper/figures/`. After any rerun,
+- Turn the `\prompt{}` blocks of both files into text.
+- Figures: `main.tex` (4 figures) and `supplement.tex` (11) include the
+  copies in `paper/figures/`. After any rerun,
   `python paper/collect_figures.py` refreshes them (`--check` lists stale
   copies). They are 150 dpi PNGs; redraw at the resolution the journal asks for.
-- Mint the Zenodo DOI and replace `zenodo.XXXXXXX` in `main.tex` and the TODO
-  in `CITATION.cff`; add the author affiliation.
+- Mint the Zenodo DOI and replace `zenodo.XXXXXXX` in `preamble.tex` and the
+  TODO in `CITATION.cff`; add the author affiliation (`main.tex`,
+  `supplement.tex`).
+- Move both documents into the Copernicus template; GMD publishes the
+  supplement as a separate PDF. Both build with TeX Live today
+  (`paper/README.md`).

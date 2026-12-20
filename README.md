@@ -187,6 +187,13 @@ explains the steps and the results ([examples/README.md](examples/README.md)).
 | [08 Climate](examples/08_climate/README.md) | How much warmer would the river be in a warmer climate? |
 | [09 Integrator stability](examples/09_integrator_stability/README.md) | Why is `CRN` the default, and when do the other integrators fail? |
 
+**Many rivers at once.** The notebook
+[notebooks/colab_camels_ch_assessment.ipynb](notebooks/colab_camels_ch_assessment.ipynb)
+downloads the CAMELS-CH data and runs the full workflow (DE-MCMC,
+cross-validation, held-out years) on every qualifying Swiss river, on Google
+Colab or locally, resuming where it stopped. All 81 rivers take about 3 hours
+on 4 cores.
+
 **Was a temperature limit exceeded?** Examples 01 to 03 show the usual route:
 
 1. Check that the model predicts your river well (example 01).
@@ -209,9 +216,10 @@ extra step, which you must justify.
 | follow a worked example | [examples/](examples/README.md) |
 | understand the uncertainty ranges and probabilities, and which tool answers which question | [docs/UNCERTAINTY.md](docs/UNCERTAINTY.md) (start with §1) and [User Guide §11](USER_GUIDE.md#which-tool-for-which-question) |
 | know exactly what the software computes, and its limits | [docs/METHODS.md](docs/METHODS.md) (read §16 before using results for a decision) |
-| see the evidence that it works | [validation/REPORT.md](validation/REPORT.md) |
+| see the evidence that it works | [validation/REPORT.md](validation/REPORT.md), and the 81-river check in [validation/reports/CAMELS_CH.md](validation/reports/CAMELS_CH.md) |
 | see which published results it reproduces, and the errors found in them | [docs/PUBLISHED_RESULTS.md](docs/PUBLISHED_RESULTS.md) |
 | see what changed between versions | [CHANGELOG.md](CHANGELOG.md) |
+| read the draft journal article and its supplement | [paper/README.md](paper/README.md) |
 
 ## Is it correct?
 
@@ -265,8 +273,18 @@ A [validation suite](validation/README.md) tests this. Its results are in
 - **Single rivers vary.** The figures above are averages over rivers. With the
   margins, a new river's 90% ranges for later-year days are expected to hold on
   about 88–98% of days (95% prediction range from how much the rivers differed,
-  V20; 88–97% in British Columbia, V19). Check your own river by
+  V20; 88–97% in British Columbia, V19). The range depends on the region: on
+  81 Swiss rivers it was 83–95% (below).
+  Check your own river by
   cross-validation ([User Guide §14](USER_GUIDE.md#14-checklist-for-results-that-support-a-decision)).
+- **81 Swiss rivers (exploratory).** Run with default settings on every
+  CAMELS-CH river with at least 3 complete years, the model's median error in
+  held-out years was 0.87 °C, and its 90% ranges held on 87.5% of held-out
+  days (85.7–89.2%), with or without the margins; 33 rivers held less than
+  88%. The largest errors were just below large lakes, which a model without
+  lake storage cannot represent. No pass criteria were fixed in advance, so
+  this is not one of the 20 checks
+  ([validation/reports/CAMELS_CH.md](validation/reports/CAMELS_CH.md)).
 - **Probabilities need the check.** The model can be too warm on the hottest
   days. So ranges for yearly peaks read straight from the simulations
   (uncorrected) held in only 73–92% of years. The correction shifts every

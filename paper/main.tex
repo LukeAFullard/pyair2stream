@@ -9,51 +9,23 @@
 % Rerun the validation suite on the release you submit and update every \fact before
 % submission.
 %
-% Build:  cd paper && latexmk -pdf main.tex      (or pdflatex, bibtex, pdflatex x2)
-% Hide the prompts: change \drafttrue to \draftfalse.
+% Build (from paper/; the article and the supplement refer to each other, so
+% each is built twice):  latexmk -pdf main.tex supplement.tex && latexmk -g -pdf main.tex supplement.tex
+% Hide the prompts: change \drafttrue to \draftfalse in preamble.tex.
+%
+% The article carries the argument and the main evidence; derivations, the
+% detail of each check and the further figures are in supplement.tex
+% (Sects. S1--S6), cited from here as \ref{S-<label>}.
 %
 % Written in plain `article` so it builds anywhere. For Geoscientific Model
 % Development, move the text into Copernicus's template (copernicus.cls); the
 % section order already follows GMD's model description papers, including the
-% required "Code and data availability" section.
+% required "Code and data availability" section. GMD publishes the supplement
+% as a separate PDF.
 
 \documentclass[11pt,a4paper]{article}
-
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage[margin=25mm]{geometry}
-\usepackage{amsmath,amssymb}
-\usepackage{graphicx}
-\usepackage{booktabs,tabularx,multirow}
-\usepackage{siunitx}
-\usepackage[round,authoryear]{natbib}
-\usepackage{xcolor}
-\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
-\usepackage{lineno}
-
-\graphicspath{{figures/}}   % copies made by collect_figures.py
-\sisetup{range-phrase = \text{--}, range-units = single}
-
-% ---------------------------------------------------------------- draft notes
-\newif\ifdraft
-\drafttrue
-\ifdraft
-  \newcommand{\prompt}[1]{\par\noindent\fcolorbox{orange!70!black}{orange!8}{%
-    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\sffamily\textbf{Write:} #1}}\par\medskip}
-  \newcommand{\fact}[1]{\textcolor{teal!70!black}{#1}}
-  \linenumbers
-\else
-  \newcommand{\prompt}[1]{}
-  \newcommand{\fact}[1]{#1}
-\fi
-\newcommand{\pkg}{\texttt{pyair2stream}}
-\newcommand{\aas}{\texttt{air2stream}}
-\newcommand{\repo}[1]{\texttt{#1}}   % a file in the repository
-
-% Software version and archive: fill in at release.
-\newcommand{\version}{0.5.1}
-\newcommand{\softwaredoi}{10.5281/zenodo.XXXXXXX}
+\input{preamble}
+\externaldocument[S-]{supplement}   % the supplement's labels, as S-<label>
 
 \title{\pkg{} v\version: an open, tested Python implementation of the
 \aas{} river temperature model, with uncertainty quantification and
@@ -343,18 +315,18 @@ climate-model output (METHODS §2). Zero discharge with
 \texttt{min\_theta\_floor} (METHODS §5).}
 
 % =========================================================================
-\section{Numerical stability: the B series, and why explicit schemes need extreme caution}
+\section{Choice of integrator: the B series, and why explicit schemes need extreme caution}
 \label{sec:stability}
 
-\prompt{Why this section matters. The model is a stiff linear ODE whenever the
-water responds within a day, and its stiffness changes with discharge. The
-Fortran offers four schemes, three of them explicit, with no stability check;
-the 2015 paper calibrated with RK4. This section shows, from theory and on
-the 30 published parameter sets, when the explicit schemes fail, why a
-failing run can look plausible, why parameters cannot move between schemes,
-and why a scheme stable on the record can fail in a scenario. Source:
-\repo{examples/09\_integrator\_stability/README.md} (every number below comes
-from its \texttt{run.py}), \repo{docs/METHODS.md} §6 and §15, V1, V2, V6, V13.}
+\prompt{Why this section matters, in a paragraph. The model is a stiff linear
+ODE whenever the water responds within a day, and its stiffness changes with
+discharge. The Fortran offers four schemes, three of them explicit, with no
+stability check; the 2015 paper calibrated with RK4. This section gives the
+result and the evidence that justify \pkg{}'s default (Crank--Nicolson) and
+its stability check; the derivations and the full experiments are in
+Sect.~\ref{S-sec:stability} of the Supplement. Source:
+\repo{examples/09\_integrator\_stability/README.md} (every number comes from
+its \texttt{run.py}), \repo{docs/METHODS.md} §6 and §15, V1, V2, V6, V13.}
 
 \subsection{One number per day decides stability}
 Every model version can be written as
@@ -365,53 +337,25 @@ Every model version can be written as
   \label{eq:AB}
 \end{equation}
 where $B$ (per day) is the rate at which the water relaxes towards the
-equilibrium $A/B$, and $1/B$ its response time.
-
-\begin{table}[htbp]
-  \centering
-  \caption{$A$ and $B$ of Eq.~\eqref{eq:AB} for each version. In versions 3
-  and 5 the stability of a scheme is settled by one number; in versions 4, 7
-  and 8 it changes with discharge.}
-  \label{tab:AB}
-  \small
-  \begin{tabular}{@{}cll@{}}
-    \toprule
-    Version & $A(t)$ & $B(t)$ \\
-    \midrule
-    3 & $a_1 + a_2T_a$ & $a_3$ \\
-    4 & $(a_1 + a_2T_a)/\theta^{a_4}$ & $a_3/\theta^{a_4}$ \\
-    5 & $a_1 + a_2T_a + a_6\cos(2\pi(t-a_7))$ & $a_3$ \\
-    7 & $a_1 + a_2T_a + \theta(a_5 + a_6\cos(2\pi(t-a_7)))$ & $a_3 + a_8\theta$ \\
-    8 & $[a_1 + a_2T_a + \theta(a_5 + a_6\cos(2\pi(t-a_7)))]/\theta^{a_4}$ & $(a_3 + a_8\theta)/\theta^{a_4}$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+equilibrium $A/B$, and $1/B$ its response time ($A$ and $B$ of every version:
+Table~\ref{S-tab:AB}).
 
 \prompt{Because the equation is linear in $T_w$, a difference between two
 simulations is multiplied each step by an amplification factor $R$ that
-depends only on $B$ and the scheme. The analysis is therefore exact, apart from
-the ice floor \texttt{Tice\_cover}.}
-
-\subsection{Stability limits from B-series}
-\prompt{Explain the name clash: the \emph{B series} (the daily values of $B$)
-and \emph{B-series} in numerical analysis \citep{hairer1974,hairer2006}. One
-Runge--Kutta step expands as a sum over rooted trees
-\citep{butcher2016}; for the test equation $y' = -By$ only the tall trees
-(chains) survive, and the B-series collapses to the stability function
-$R(z)$, $z = -B\Delta t$ (Table~\ref{tab:rz}). Consequences:
-(i) no explicit Runge--Kutta method is stable for every $B$, because its $R$
-is a polynomial;
-(ii) the limits are where $\lvert R(-B)\rvert = 1$: 2 for Euler and Heun,
-\fact{2.785} for RK4;
-(iii) matching more terms of $\exp(z)$ (RK4) gives accuracy at small $B$, not
-stability at large $B$; CRN is A-stable but not L-stable (fast components
-zigzag); EXP is exact for the decay \citep{hochbruck2010,hairer1996}.
-Give the Butcher tableaux in an appendix.}
+depends only on $B$ and the scheme, so stability can be judged exactly, and
+before a run, from the daily values of $B$ (the \emph{B series}). Rooted-tree
+(B-series) theory \citep{hairer1974,butcher2016} gives each scheme's $R$ and
+hence its limit (Table~\ref{tab:rz}); the derivation is in
+Sect.~\ref{S-sec:bseries}. State the three consequences in one sentence each:
+no explicit Runge--Kutta scheme is stable for every $B$, because its $R$ is a
+polynomial; RK4's extra accuracy at small $B$ buys no stability at large $B$
+(limit \fact{2.785}); CRN and EXP are stable for every $B$.}
 
 \begin{table}[htbp]
   \centering
   \caption{Stability function $R(z)$, $z=-B\Delta t$, of each scheme with a
-  one-day step, and the largest $B$ for which it is stable.}
+  one-day step, and the largest $B$ for which it is stable (derivation:
+  Sect.~\ref{S-sec:bseries}).}
   \label{tab:rz}
   \small
   \begin{tabular}{@{}lllc@{}}
@@ -427,23 +371,37 @@ Give the Butcher tableaux in an appendix.}
   \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.9\linewidth]{amplification.png}
-  \caption{Amplification factor of each scheme against $B$, with the
-  equation's $\exp(-B)$, and values measured through the package.}
-  \label{fig:amplification}
-\end{figure}
-
-\subsection{The B series of the published parameters}
-\prompt{With the 2016 parameters (CRN), $B$ exceeds 2 on at least half of the
-days on the Rh\^one and the Dischmabach in every version; floods drive it to
-\fact{39 per day} on the Dischmabach (a response time under an hour). In versions
-4, 7 and 8, $B$ follows discharge: in version 4 it rises as flow falls when
-$a_4>0$ and as flow rises when $a_4<0$; in version 7 it rises with flow; in
-version 8 ($B = a_3\theta^{-a_4} + a_8\theta^{1-a_4}$) floods raise it, and
-with $0<a_4<1$ (the 2015 sets) low flows do too. Show Fig.~\ref{fig:bseries}; a small table of the
-largest $B$ and the share of days above each limit could go in the appendix.}
+\subsection{What it means for air2stream}
+\prompt{The evidence, one short paragraph each, with the detail in the
+Supplement.
+(i) The published parameters exceed the explicit limits: with the 2016
+(CRN) parameters $B$ exceeds 2 on at least half of the days on the Rh\^one
+and the Dischmabach in every version, and floods drive it to \fact{39 per
+day} (Fig.~\ref{fig:bseries}; Sect.~\ref{S-sec:published}). Run with RK4, the
+stability check stops \fact{10 of 15} of those sets, RK2 and Euler \fact{12};
+CRN stays within \fact{0.10~°C} of a fine-step solution
+(Sect.~\ref{S-sec:every}); the Fortran runs them without warning (V1).
+(ii) Unstable runs can look plausible: the ice floor cuts off every downward
+excursion, so a run may zigzag or sit at 0~°C for months instead of blowing
+up (Fig.~\ref{fig:failure}), and a check on the output misses it. \pkg{}
+therefore checks, before the run, how much a difference could grow over any
+stretch of days; that growth predicts a wrong run (\fact{46 of 47} runs whose
+difference could grow more than 1,000 times were more than 1~°C off or
+diverged), and for CRN it is bounded by about half the largest $B$ however
+long the run (Sect.~\ref{S-sec:growth}).
+(iii) Parameters belong to their scheme: the 2015 (RK4) parameters run with
+CRN differ from the published errors by up to \fact{0.32~°C} (V13); a
+calibration with RK4 can fit a numerical effect, as on the Dischmabach where
+$a_3$ sits \fact{0.6\%} under RK4's limit (Sect.~\ref{S-sec:rk4limit}).
+(iv) Stability can be lost in a scenario: in versions 4, 7 and 8, $B$
+follows discharge, so RK4, accurate on the recorded flow, diverges at a tenth
+of it on the Rh\^one (Sect.~\ref{S-sec:flows}).
+Conclude with what \pkg{} does (CRN by default, the growth check before a
+run, refusal of parameters calibrated with another scheme, unstable draws
+dropped and counted) and what users should do (CRN, EXP as a second opinion;
+explicit schemes only to reproduce the Fortran). Say what the check cannot
+catch (inaccuracy of a stable scheme) and why that argues for CRN rather than
+a tighter check.}
 
 \begin{figure}[htbp]
   \centering
@@ -453,46 +411,6 @@ largest $B$ and the share of days above each limit could go in the appendix.}
   \label{fig:bseries}
 \end{figure}
 
-\subsection{Every scheme with every published parameter set}
-\prompt{Each of the 30 published sets run with each scheme, against a solution
-with 96 steps per day. CRN stays within \fact{0.10}, EXP within \fact{0.21~°C}
-RMS. With the 2016 (CRN) parameters, the stability check stops RK4 for
-\fact{10 of 15} sets, RK2 and Euler for \fact{12}. The Fortran runs these without warning: in V1 both
-programs diverge on the same days.}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\linewidth]{every_integrator_every_version.png}
-  \caption{RMS difference of each scheme from the fine-step solution, for
-  the 30 published parameter sets, and the package's response.}
-  \label{fig:every}
-\end{figure}
-
-\subsection{Unstable runs that look plausible}
-\prompt{The key danger. The ice floor cuts off every downward excursion, so an
-unstable run need not blow up: Euler flips between 0 and \fact{25~°C} on the
-Rh\^one; RK4 sits at 0~°C for five months on the Dischmabach
-(Fig.~\ref{fig:failure}). A check on the output (not finite, or above
-\SI{60}{\celsius}) misses them. \pkg{} therefore checks the B series before a
-run: the largest growth of a difference over any stretch of days, the
-product of the daily factors (Eq.~\ref{eq:growth}), known before anything is
-simulated. Of the runs whose difference could grow more than 1,000 times,
-\fact{46 of 47} were more than 1~°C off or diverged; where it could grow at
-most 10 times, every RK2 run and every RK4 run but one (the RK4 calibration of
-Sect.~\ref{sec:rk4limit}) stayed within \fact{0.34~°C}
-(Fig.~\ref{fig:predicts}). For CRN the product telescopes, so a difference
-never grows by more than about half the largest $B$ (\fact{2.6 times} at most
-here), however long the run.}
-
-\begin{equation}
-  G_{m,n} = \prod_{j=m}^{n-1} R_j,
-  \qquad
-  R_j^{\mathrm{CRN}} = \frac{1 - B_j/2}{1 + B_{j+1}/2}
-  \;\Rightarrow\;
-  G^{\mathrm{CRN}}_{m,n} = \frac{1 - B_m/2}{1 + B_n/2}\prod_{j=m+1}^{n-1}\frac{1 - B_j/2}{1 + B_j/2}.
-  \label{eq:growth}
-\end{equation}
-
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\linewidth]{failure_modes.png}
@@ -501,85 +419,6 @@ here), however long the run.}
   flood.}
   \label{fig:failure}
 \end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\linewidth]{what_predicts_a_wrong_run.png}
-  \caption{What predicts a wrong run: the share of days above the limit
-  (left) and the largest growth over a stretch of days (right), for the 90
-  explicit-scheme runs.}
-  \label{fig:predicts}
-\end{figure}
-
-\subsection{Stable is not accurate, and a calibration learns its scheme}
-\label{sec:rk4limit}
-\prompt{Even where stable, Euler is \fact{0.45--0.98~°C} RMS from the
-equation (V6: up to \fact{4.5~°C} on single days). The parameters absorb a
-scheme's behaviour, so they belong to it: the 2015 (RK4) parameters run with
-CRN differ from the published errors by up to \fact{0.32~°C} (V13); the 2016
-(CRN) parameters are unstable (diverge outright) with RK4 in \fact{8 of 15} sets (V2). A
-calibration with RK4 keeps $B$ under RK4's limit, and can do more: on the
-Dischmabach, version 5, $a_3 = $ \fact{2.768}, \fact{0.6\%} under the limit,
-where RK4 leaves \fact{97\%} of a difference in place each day against the
-equation's \fact{6\%}. With RK4 the fit is \fact{0.70~°C} RMSE; the same
-equation solved exactly gives \fact{0.97~°C}, the difference lying in winter,
-where RK4's slow decay holds the water above the ice floor
-(Fig.~\ref{fig:rk4limit}). The calibration fitted a numerical effect. A
-warning sign for users: a calibrated $B$ just under an explicit scheme's
-limit.}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\linewidth]{rk4_calibration_near_its_limit.png}
-  \caption{Dischmabach, winter 2005--2006, 2015 parameters (version 5): RK4
-  keeps the water above 0~°C; the equation solved exactly does not.}
-  \label{fig:rk4limit}
-\end{figure}
-
-\subsection{Stable on the record, unstable in a scenario}
-\prompt{In versions 4, 7 and 8, stability depends on discharge, so it can be
-lost in exactly the runs a decision rests on. With the 2015 version 8
-parameters and the recorded flow scaled by 0.1 to 3 (Table~\ref{tab:flows}):
-on the Rh\^one, RK4 is within \fact{0.02~°C} on the recorded flow but
-diverges at a tenth of it (a large abstraction or a drought); on the Mentue,
-doubled flows put RK4 \fact{0.50~°C} off. CRN stays within \fact{0.14~°C}, EXP
-within \fact{0.22~°C} in every case.}
-
-\begin{table}[htbp]
-  \centering
-  \caption{2015 version 8 parameters with the recorded discharge scaled:
-  RMS difference from the fine-step solution (°C), and the package's
-  response. \fact{From \repo{examples/09\_integrator\_stability}, section 8.}}
-  \label{tab:flows}
-  \small
-  \begin{tabular}{@{}cllll@{}}
-    \toprule
-    Flow $\times$ & Mentue RK4 & Mentue RK2 & Rh\^one RK4 & Rh\^one RK2 \\
-    \midrule
-    0.1 & 0.03 & 0.30 & diverged, stopped & diverged, stopped \\
-    0.2 & 0.02 & 0.26 & 0.07 & 0.84, warned \\
-    0.5 & 0.02 & 0.24, warned & 0.02 & 0.21 \\
-    1 (recorded) & 0.04, warned & 0.28, warned & 0.02 & 0.13, warned \\
-    1.5 & 0.16, warned & 0.57, warned & 0.01 & 0.10, warned \\
-    2 & 0.50, stopped & 0.98, stopped & 0.01 & 0.80, stopped \\
-    3 & diverged, stopped & diverged, stopped & 0.01, warned & 3.32, stopped \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\subsection{Safeguards and recommendations}
-\prompt{What \pkg{} does: CRN is the default; choosing an explicit scheme
-prints a note; before a run it checks the share of days above the limit and
-the largest growth, and stops above a growth of 100 or more than 10\% of days
-above the limit; after a run it stops on non-finite or implausible output; a
-FORWARD run refuses parameters calibrated with another scheme; in DE-MCMC and
-prediction ensembles, unstable draws are dropped and counted. What users
-should do: use CRN (EXP as a second opinion); use explicit schemes only to
-reproduce the Fortran, with parameters calibrated with that scheme, on flows
-like the calibration's; check the B series of a scenario's inputs before
-running it. Say what the growth check cannot catch (inaccuracy of a stable
-scheme; the RK4 calibration above), and why that argues for CRN rather than
-a tighter check.}
 
 % =========================================================================
 \section{Uncertainty quantification}
@@ -595,10 +434,11 @@ understates the uncertainty. Describe the AR(1) error model and the effective
 number of observations $n_\mathrm{eff} = n/F$ \citep{bayley1946}, with $F$
 summed over the pairs of scored days, so gaps are handled. Give the
 log-likelihood (Eq.~\ref{eq:likelihood}); its maximum is the least-squares
-fit. Explain why $\rho$ is estimated on a weekly scale rather than from
-consecutive days (evidence: V4, V18; \citealp{mcinerney2020}). Compare the
-exact AR(1) likelihood and the independent-error likelihood, and say why
-neither is the default \citep{evin2014}.}
+fit. Say in one sentence each why $\rho$ is estimated on a weekly scale rather
+than from consecutive days (evidence: V4, V18; \citealp{mcinerney2020}), and
+why neither the exact AR(1) likelihood nor independent errors is the default
+\citep{evin2014}; the derivations (the limit of $F$, block scoring, the
+weekly estimator, the exact likelihood) are in Sect.~\ref{S-sec:likelihood}.}
 
 \begin{equation}
   \log L(\mathbf{a}) = -\frac{n_\mathrm{eff}}{2}\,\ln\!\frac{\mathrm{SSE}(\mathbf{a})}{n},
@@ -610,19 +450,13 @@ neither is the default \citep{evin2014}.}
 \subsection{Parameter uncertainty by DE-MCMC}
 \prompt{The prior is uniform within the bounds. Sampling starts from the DE
 best fit, using \texttt{emcee}'s differential-evolution proposal
-(\texttt{DEMove}) \citep{terbraak2006,foremanmackey2013} rather than the
-stretch move \citep{goodman2010}, which mixes substantially faster on the
-correlated \aas{} posteriors and passes a known-answer correlated-Gaussian
-check (note that \texttt{DESnookerMove} fails that check in \texttt{emcee}
-3.1.6). Convergence requires post-burn-in steps $\ge 50\tau$ (where $\tau$
-is the longest integrated autocorrelation time after burn-in) and
-split-$\hat{R} < 1.01$ \citep{gelman2013}. Address likely reviewer questions:
-(i) split-$\hat{R}$ across coupled ensemble walkers is optimistic relative to
-independent chains, so cite the known-answer check and strict $50\tau$ rule;
-(ii) $\sigma$ and $\rho$ are plug-in estimates fixed at the DE optimum rather
-than jointly sampled; and (iii) the single-$\rho$ AR(1) is a pragmatic
-effective-scale approximation compared with two-component ARMA(2,1) or
-seasonally heteroscedastic error models \citep{mcinerney2020}.}
+\citep{terbraak2006,foremanmackey2013}. Convergence requires post-burn-in
+steps $\ge 50\tau$ ($\tau$ the longest integrated autocorrelation time) and
+split-$\hat{R} < 1.01$ \citep{gelman2013}. Name the main simplifications in
+one sentence ($\sigma$ and $\rho$ fixed at the DE optimum; one $\rho$) and
+point to Sect.~\ref{S-sec:mcmc} for the choice of proposal, the known-answer
+check, the burn-in and thinning rules, and the reviewer questions they
+answer.}
 
 \subsection{Prediction intervals}
 \prompt{A FORWARD run draws parameter sets from the chain and adds AR(1) noise
@@ -660,17 +494,12 @@ under-coverage seen for counts in British Columbia (V18).}
 
 \subsection{Conformal margins}
 \prompt{Optional margins widen an interval by the amount held-out years fell
-outside it \citep{vovk2005,lei2018,romano2019}; state the exchangeability
-caveat \citep{oliveira2024} and the finite-sample caveat: the margin is the
-plain $L$ quantile of the held-out scores, each year weighted equally,
-without the $(n+1)/n$ correction of split conformal prediction, so it
-carries no exact finite-sample guarantee (that would need at least
-$L/(1-L)$ exchangeable held-out years, 9 for 90\% and 19 for 95\%, and
-the correction); its out-of-sample behaviour is checked instead
-(\texttt{inside\_after}, V19, V20).
-Also note that margins are stationary across seasons and assume future
-climate/catchment error structure resembles the held-out years. Evidence: V19
-and V20.}
+outside it \citep{vovk2005,lei2018,romano2019}. State the two caveats in a
+sentence: exchangeability of years \citep{oliveira2024}, which a trend in
+climate or catchment breaks (Sect.~\ref{sec:regional}), and no exact
+finite-sample guarantee, so their out-of-sample behaviour is checked instead
+(V19, V20). The definition, and why the guarantee does not hold, are in
+Sect.~\ref{S-sec:conformal}.}
 
 % =========================================================================
 \section{Tools for decisions}
@@ -701,7 +530,8 @@ method fit for purpose?). Every check states its question, method and pass
 criterion before its result, and all are reported, including those that fail.
 Reproducibility: seeded, with software versions recorded. Source:
 \repo{validation/README.md} and \repo{validation/REPORT.md}.
-Table~\ref{tab:validation} is the map of this section; the regional check
+Table~\ref{tab:validation} is the map of this section; each check's
+question, method, criterion and result are in Sect.~\ref{S-sec:validation}. The regional check
 on CAMELS-CH (Sect.~\ref{sec:regional}) is outside the suite, because its
 criteria were not fixed in advance.}
 
@@ -758,16 +588,8 @@ dependencies (\repo{.github/workflows/tests.yml}).}
 \label{sec:v-fortran}
 \prompt{V1: \fact{all 20 version $\times$ integrator cases agree within
 \SI{5e-6}{\celsius}}, the last digit the Fortran prints; \fact{99}
-scoring combinations agree, with and without gaps. V6: the schemes' error
-against the exact solution.}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.8\linewidth]{V1_max_difference.png}
-  \caption{Largest difference from the Fortran original, by model version
-  and integrator (V1).}
-  \label{fig:v1}
-\end{figure}
+scoring combinations agree, with and without gaps (Fig.~\ref{S-fig:v1}). V6:
+the schemes' error against the exact solution.}
 
 \subsection{Reproducing published results}
 \prompt{V13 (2015 paper): reproduced with RK4, not with CRN, so parameters
@@ -776,18 +598,13 @@ within \SI{0.0005}{\celsius}}. V15 (British Columbia): \fact{45 of 46} series
 reproduced day by day; the 46th has its record starting on 1~November, so
 the original's row-based seasonal phase put it ten months out of phase. That
 is a concrete case of a silent error that a date-based implementation
-prevents; describe it with care and respect for the original authors.}
-
-% \begin{figure}[htbp]
-%   \centering
-%   \includegraphics[width=\linewidth]{V15_british_columbia.png}
-%   \caption{Published and recomputed simulations, 23 rivers in British Columbia (V15).}
-%   \label{fig:v15}
-% \end{figure}
+prevents; describe it with care and respect for the original authors
+(Fig.~\ref{S-fig:v15}).}
 
 \subsection{Recovery of a known truth}
-\prompt{V3, V7 and V8, in a short paragraph each, or one paragraph and a
-table.}
+\prompt{One paragraph: calibration recovers known parameters (V3), gaps do
+not bias the result (V7), and the workflow and scenario tools are exact (V8);
+the detail is in Sect.~\ref{S-sec:validation}.}
 
 \subsection{Predictive performance}
 \prompt{V5: against simple alternatives on held-out years. V17: version 8
@@ -818,10 +635,9 @@ bootstrap;][]{owen2007}, and say how far single rivers differ: with the margins
 a new river's later-year days are expected to hold \fact{88--98\%} (95\%
 prediction range, random-effects meta-analysis;
 \citealp{dersimonian1986,higgins2009}) in that region, but \fact{83--95\%} on
-81 Swiss rivers (Sect.~\ref{sec:regional}), so say the range is regional. Note transparently that pooling raw
-proportions near 0.90--0.95 slightly up-weights high-coverage rivers compared
-with a logit/Freeman--Tukey transform (and truncates prediction intervals at
-$[0,1]$). Say what each failure means for a user.}
+81 Swiss rivers (Sect.~\ref{sec:regional}), so say the range is regional. The
+pooling and its caveats are in Sect.~\ref{S-sec:pooling}. Say what each failure
+means for a user.}
 
 \begin{figure}[htbp]
   \centering
@@ -834,58 +650,30 @@ $[0,1]$). Say what each failure means for a user.}
 \subsection{An exploratory regional check: 81 Swiss rivers}
 \label{sec:regional}
 \prompt{Outside the suite and not judged: unlike V20, no criteria were fixed
-before the models were run, so present it as exploratory and say so. Method:
-every CAMELS-CH gauge with water temperature and at least 3 complete years
-(\fact{81} rivers; \citealp{hoege2023camelsch,hoege2025camelschdata,nascimento2025camelschchem}),
-the notebook's defaults (version 8, Crank--Nicolson, DE then DE-MCMC of at
-most 20\,000 steps, AR(1) errors, cross-validation with conformal margins),
-and the last quarter of each record's complete years held out
-(\repo{notebooks/colab\_camels\_ch\_assessment.ipynb};
-summary by \repo{validation/camels\_ch\_regional.py} in
-\repo{validation/reports/CAMELS\_CH.md}). It also shows the cost at scale:
-\fact{5.3~min} per river (median), \fact{12} core-hours in all.}
-
-\prompt{Skill: held-out RMSE \fact{\SI{0.87}{\celsius}} (median; \fact{0.29--1.80}),
-only \fact{\SI{0.06}{\celsius}} above calibration, and ranked like the
-cross-validation RMSE (Spearman \fact{0.90}), which supports using
-cross-validation to judge a single river. NSE falls with elevation
-(\fact{$\rho=-0.77$}) while RMSE does not (\fact{$+0.04$}): alpine water
-temperature varies less, so NSE penalises those rivers for a smaller signal,
-not larger errors (Fig.~\ref{fig:regional}b,c). Recommend RMSE alongside NSE.
-The largest errors (\fact{1.3--\SI{1.8}{\celsius}}) are at gauges just
-below large lakes (the Rhône at Genève and Chancy, the Rhine at Neuhausen,
-the Linth at Weesen, the Limmat at Baden, the Aare at Ringgenberg), where a
-lumped air-to-water model has no lake storage; \fact{3 of the 4} chains that
-did not converge in 20\,000 steps are on such rivers (\fact{77 of 81}
-converged). CAMELS-CH has no lake flag, so this grouping is by map and should
-be stated as such.}
-
-\prompt{Intervals: on \fact{189\,306} held-out days the 90\% intervals held
-\fact{87.3\%} (\fact{85.4--89.0\%}) without the margins and \fact{87.5\%}
-(\fact{85.7--89.2\%}) with them; in June--August \fact{82.4\%}. Pooled, this is
-inside the range of V5 and V18 and repeats the summer shortfall of V14; the
-margins change little because cross-validation already found these intervals
-close to their level (median river \fact{89.6\% $\to$ 89.9\%}). What is new is
-the spread between rivers: \fact{33 of 81} rivers hold less than 88\% and
-\fact{9} less than 85\% (lowest \fact{63\%}, Ruggell), and a new Swiss river's
-later-year days would fall in \fact{83--95\%} (years as blocks; $I^2$
-\fact{79\%}), lower and wider than the \fact{88--98\%} of the frozen method
-on the north-eastern United States (V20). So the V20 range should not be
-quoted as general: it describes that region. Say that the margins assume
-the held-out errors are exchangeable with the cross-validation errors; a
-shift in the later years (warming, a changed regulation upstream) breaks
-that, and a river-by-river check is still needed.}
-
-\prompt{Parameters across the region: best fits sit at a bound for $a_4$
-(\fact{8} rivers) and $a_6$ (\fact{2}), and the 90\% posterior of $a_4$,
-$a_5$ and $a_6$ spans about \fact{a quarter to a third} of its allowed
-range. Correlations with catchment attributes are moderate at best
-(largest $|\rho|$ \fact{0.57}: $a_3$ falls with catchment area, $a_2$ with
-glacier fraction; $a_6$ and $a_8$ rise with elevation); of \fact{156} tests,
-\fact{72} have $p<0.05$ and \fact{55} survive a false-discovery-rate
-correction \citep{benjamini1995}. Report the corrected count. These are
-trends, not a way to set parameters at an ungauged river; that is a
-limit on the regionalisation named as future work.}
+before the models were run, so present it as exploratory and say so. Every
+CAMELS-CH gauge with water temperature and at least 3 complete years
+(\fact{81} rivers; \citealp{hoege2023camelsch,hoege2025camelschdata,nascimento2025camelschchem})
+was run with the notebook's defaults, the last quarter of each record held
+out (method, settings and full results: Sect.~\ref{S-sec:regional};
+\repo{validation/reports/CAMELS\_CH.md}). Three findings, a few sentences
+each.
+(i) Skill: held-out RMSE \fact{\SI{0.87}{\celsius}} (median), ranked like the
+cross-validation RMSE (Spearman \fact{0.90}); NSE falls with elevation
+(\fact{$\rho=-0.77$}) while RMSE does not (\fact{$+0.04$}), because alpine
+water temperature varies less (Fig.~\ref{fig:regional}b,c): recommend RMSE
+alongside NSE. The largest errors (\fact{1.3--\SI{1.8}{\celsius}}) are just
+below large lakes, which a lumped model without lake storage cannot
+represent.
+(ii) Intervals: the 90\% intervals held \fact{87.5\%} (\fact{85.7--89.2\%}) of
+\fact{189\,306} held-out days with the margins, inside the range of V5 and
+V18, but rivers differ more than in V20: a new Swiss river's later-year days
+would fall in \fact{83--95\%}, against \fact{88--98\%}
+(Fig.~\ref{fig:regional}a). The V20 range is regional.
+(iii) Parameters follow catchment attributes only moderately (largest
+$|\rho|$ \fact{0.57}; \fact{55 of 156} correlations survive a false-discovery-rate
+correction, \citealp{benjamini1995}): trends, not a way to set parameters at
+an ungauged river.
+It also shows the cost at scale: \fact{5.3~min} per river (median).}
 
 \begin{figure}[htbp]
   \centering
@@ -917,12 +705,8 @@ m.predict("2010-2012.csv", name="prediction")   # 1,000 series
 m.check()                                       # leave-one-year-out
 \end{verbatim}
 
-% \begin{figure}[htbp]
-%   \centering
-%   \includegraphics[width=\linewidth]{peak_7day_mean.png}
-%   \caption{Highest 7-day mean of each year: predicted range, corrected range and measurement.}
-%   \label{fig:example}
-% \end{figure}
+\prompt{Point to Fig.~\ref{S-fig:example} and the settings file in
+Sect.~\ref{S-sec:software}.}
 
 % =========================================================================
 \section{Discussion}
@@ -1026,23 +810,14 @@ downloaded by the notebook, not redistributed. Say how to rerun the validation
 L.~Callahan for the published data and scripts; funding.}
 
 % =========================================================================
-\appendix
-\section{Example settings file}
-\label{app:settings}
-\prompt{A complete \texttt{settings.yaml} from example 03 or 08, annotated.}
-
-\section{Butcher tableaux and B-series coefficients}
-\label{app:butcher}
-\prompt{The tableaux of EUL, RK2, CRN and RK4, the elementary weights of the 8
-trees up to order 4, and the coefficients of $R(z)$
-(\repo{examples/09\_integrator\_stability}, section 4; the figure
-\texttt{butcher\_trees.png}).}
-
-\section{Validation criteria}
-\label{app:criteria}
-\prompt{Each check's pass criterion, stated as in its report
-(\repo{validation/reports/V*.md}). This lets a reader see that the criteria
-were set before the results.}
+\section*{Supplement}
+\prompt{GMD wording: ``The supplement related to this article is available
+online at: \dots''. It holds S1 the numerical stability of the integrators
+(B-series derivations, Butcher tableaux, the growth bound, every scheme on
+every published parameter set), S2 the error model and DE-MCMC, S3
+cross-validation and conformal margins, S4 each validation check and its
+criterion, S5 the CAMELS-CH regional check, and S6 the software and an
+example settings file.}
 
 \bibliographystyle{plainnat}
 \bibliography{references}

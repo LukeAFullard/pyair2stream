@@ -1,13 +1,15 @@
 """Copy the paper's figures into paper/figures/, or check that the copies are current.
 
 The figures are made elsewhere in the repository (the validation suite, the examples, the docs);
-main.tex includes the copies in paper/figures/ so the folder can be submitted as it is.
+main.tex and supplement.tex include the copies in paper/figures/, so the folder can be submitted
+as it is.
 
     python paper/collect_figures.py           copy every figure below into paper/figures/
     python paper/collect_figures.py --check   exit 1 if a copy is missing or differs from its source
 
 Rerun it after the validation suite, an example or validation/camels_ch_regional.py redraws a
-figure. A figure in main.tex that is not listed here, or listed but not in main.tex, is an error.
+figure. A figure in main.tex or supplement.tex that is not listed here, or listed but in neither,
+is an error.
 """
 import argparse
 import filecmp
@@ -19,6 +21,7 @@ import sys
 PAPER = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(PAPER)
 OUT = os.path.join(PAPER, "figures")
+TEX = ("main.tex", "supplement.tex")
 
 # (file name in paper/figures, source relative to the repository, how it is made)
 FIGURES = [
@@ -39,13 +42,16 @@ FIGURES = [
      "validation/camels_ch_regional.py, from the CAMELS-CH notebook"),
     ("peak_7day_mean.png", "examples/03_compliance/figures/peak_7day_mean.png", "example 03"),
     ("butcher_trees.png", "examples/09_integrator_stability/figures/butcher_trees.png", "example 09"),
+    ("b_against_discharge.png", "examples/09_integrator_stability/figures/b_against_discharge.png", "example 09"),
+    ("stability_regions.png", "examples/09_integrator_stability/figures/stability_regions.png", "example 09"),
+    ("scenario_flows.png", "examples/09_integrator_stability/figures/scenario_flows.png", "example 09"),
 ]
 
 
 def figures_in_tex():
-    """File names of every \\includegraphics in main.tex, commented-out ones included, and the
-    figures named in the text as \\texttt{<name>.png}."""
-    tex = open(os.path.join(PAPER, "main.tex"), encoding="utf-8").read()
+    """File names of every \\includegraphics in main.tex and supplement.tex, commented-out ones
+    included, and the figures named in the text as \\texttt{<name>.png}."""
+    tex = "".join(open(os.path.join(PAPER, f), encoding="utf-8").read() for f in TEX)
     names = set(re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", tex))
     names |= {n.replace("\\_", "_") for n in re.findall(r"\\texttt\{([^}]+\.png)\}", tex)}
     return names
@@ -58,8 +64,8 @@ def main():
 
     listed = {name for name, _, _ in FIGURES}
     in_tex = figures_in_tex()
-    problems = [f"in main.tex but not listed here: {n}" for n in sorted(in_tex - listed)]
-    problems += [f"listed here but not in main.tex: {n}" for n in sorted(listed - in_tex)]
+    problems = [f"in the .tex files but not listed here: {n}" for n in sorted(in_tex - listed)]
+    problems += [f"listed here but in neither .tex file: {n}" for n in sorted(listed - in_tex)]
     os.makedirs(OUT, exist_ok=True)
     for name, source, _ in FIGURES:
         src, dst = os.path.join(REPO, source), os.path.join(OUT, name)

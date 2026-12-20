@@ -11,6 +11,16 @@
   90% intervals held on 87.5% (85.7–89.2%) of held-out days with the margins,
   but rivers differ more than in V20 (a new river 83–95%, against 88–98%).
   The paper has a new subsection on it.
+- **The paper is split into an article and a supplement.** `paper/main.tex`
+  keeps the argument and the main evidence (4 figures); `paper/supplement.tex`
+  (Sects. S1–S6) holds the derivations and detail: the B-series derivation of
+  each integrator's stability limit, with Butcher tableaux and the growth
+  bound for CRN; the likelihood and DE-MCMC; cross-validation and conformal
+  margins; each validation check; the CAMELS-CH check in full; the software
+  (11 figures). Both share `paper/preamble.tex`, cite each other through
+  `xr-hyper`, and build with TeX Live. Their figures are copies in
+  `paper/figures/`, made and checked by `paper/collect_figures.py`.
+  `paper/README.md` explains the layout and the build.
 - **Validation V20: the final method, once, on 30 rivers it has never seen.**
   After V19 the method was frozen, and V20, with its pass criteria (V19's), was
   written before any model was run on 30 USGS gauges of the north-eastern
