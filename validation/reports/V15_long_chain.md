@@ -2,7 +2,7 @@
 
 Same set-up as V15 part D (32 walkers, seed 1, least-squares likelihood widened for the autocorrelation of the errors), with at most 500,000 steps instead of 100,000 (`python validation/v15_long_chain.py 08KH006 --steps 500000`).
 
-- Converged: **yes** after 127,000 steps (38,100 discarded as burn-in), 0.5 hours.
+- Converged: **yes** after 127,000 steps (38,100 discarded as burn-in), 0.4 hours.
 - Longest autocorrelation time: 605 steps (the rule needs at least 30,275 steps).
 - Largest split-Rhat: 1.0097 (the rule needs below 1.01).
 - Published values inside the 90% interval: **1 of 8**.
