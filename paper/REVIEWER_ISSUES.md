@@ -103,6 +103,17 @@ an AR(1) only approximates). With the conformal margins, 90% intervals held on
 89.5% of held-out days and 90.7% of later-year days in British Columbia (V19),
 and on 89.6–93.0% of days and 7- and 30-day means on new rivers (V20).
 
+**10a. "Does V20's range for a new river hold elsewhere?"**
+Evidence: an exploratory run on 81 Swiss rivers (CAMELS-CH, notebook defaults,
+`validation/reports/CAMELS_CH.md`): 90% intervals held on 87.3% (85.4–89.0%)
+of held-out days without the margins and 87.5% (85.7–89.2%) with them; 33
+rivers below 88%, 9 below 85%; a new river 83–95% (years as blocks), against
+88–98% in V20.
+Answer: say the V20 range is regional. Pooled coverage is in line with V5 and
+V18; the spread between rivers is not, and the margins, learned on earlier
+years, do not lift rivers whose later years shift. Report the run as
+exploratory (no criteria fixed in advance).
+
 **11. "Who chose the pass criteria?"**
 Evidence: V20's criteria (V19's) were fixed before any model was run on its 30
 rivers (`CHANGELOG.md`, Unreleased).
@@ -184,6 +195,10 @@ Answer: as in the Discussion prompt.
   which had no source, is now 85–91%: V5, V18, V19 and V20 without margins).
   Check them again if the code changes before submission, then remove the
   markers.
-- Turn the 58 `\prompt{}` blocks into text.
+- The `\fact{}` values of the regional check (Sect. sec:regional) come from
+  `validation/reports/CAMELS_CH.md` (notebook run of 2026-12-20 at 48861c1),
+  not from the validation suite; rerun the notebook and
+  `validation/camels_ch_regional.py` with the release submitted.
+- Turn the 62 `\prompt{}` blocks into text.
 - Mint the Zenodo DOI and replace `zenodo.XXXXXXX` in `main.tex` and the TODO
   in `CITATION.cff`; add the author affiliation.

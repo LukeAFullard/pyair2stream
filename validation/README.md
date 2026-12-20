@@ -60,6 +60,17 @@ reused.
 station with a higher step limit (`python validation/v15_long_chain.py 08KH006
 --steps 500000`, about half an hour) and writes `reports/V15_long_chain.md`.
 
+`camels_ch_regional.py` is not part of the suite either, and is not judged: it
+summarises a run of
+[`notebooks/colab_camels_ch_assessment.ipynb`](../notebooks/colab_camels_ch_assessment.ipynb)
+on the 81 CAMELS-CH rivers with water temperature and at least 3 complete
+years (`python validation/camels_ch_regional.py <the notebook's results
+folder>`, seconds; the notebook itself takes about 3 hours on 4 cores). It
+writes `reports/CAMELS_CH.md`, `results/CAMELS_CH_*.csv` and
+`figures/CAMELS_CH_regional.png`. Its 90% intervals held on 87.5% of held-out
+days, inside the range of V5 and V18, but coverage varied between rivers more
+than in V20 (a new river 83–95%, against 88–98%).
+
 V1 needs `gfortran` and the Fortran source (`git submodule update --init`).
 Without them, V1 is reported as not run.
 

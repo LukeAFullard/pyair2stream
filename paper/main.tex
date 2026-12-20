@@ -4,8 +4,10 @@
 % paragraph should do and points to its evidence in the repository; each
 % \fact{...} is a number taken from the repository (validation/REPORT.md, full
 % run of 2026-12-20 at commit 156559e, pyair2stream 0.5.1, every check at one
-% commit; checked against it on 2026-12-20). Rerun the validation suite on the release
-% you submit and update every \fact before submission.
+% commit; checked against it on 2026-12-20). The facts of Sect. sec:regional come instead
+% from validation/reports/CAMELS_CH.md (notebook run of 2026-12-20 at commit 48861c1).
+% Rerun the validation suite on the release you submit and update every \fact before
+% submission.
 %
 % Build:  cd paper && latexmk -pdf main.tex      (or pdflatex, bibtex, pdflatex x2)
 % Hide the prompts: change \drafttrue to \draftfalse.
@@ -85,11 +87,13 @@ run;
 (4) how it was tested: \fact{526} automated tests and a 20-check validation
 suite with criteria stated in advance, against the Fortran, three published
 studies and 56 rivers across Switzerland (3), British Columbia (23) and the
-north-eastern United States (30);
+north-eastern United States (30), and an exploratory check on \fact{81}
+Swiss rivers (CAMELS-CH);
 (5) the main findings, including the failures (intervals hold at
 \fact{85--91\%} for a stated 90\% on held-out data; too narrow on the hottest
 days and on some British Columbia rivers, which the optional conformal
-margins correct; one published calibration found to have its seasonal
+margins correct; coverage varies from river to river more in Switzerland
+than in the United States; one published calibration found to have its seasonal
 cycle ten months out of phase);
 (6) availability and licence.}
 \end{abstract}
@@ -697,7 +701,9 @@ method fit for purpose?). Every check states its question, method and pass
 criterion before its result, and all are reported, including those that fail.
 Reproducibility: seeded, with software versions recorded. Source:
 \repo{validation/README.md} and \repo{validation/REPORT.md}.
-Table~\ref{tab:validation} is the map of this section.}
+Table~\ref{tab:validation} is the map of this section; the regional check
+on CAMELS-CH (Sect.~\ref{sec:regional}) is outside the suite, because its
+criteria were not fixed in advance.}
 
 \begin{table}[htbp]
   \centering
@@ -811,7 +817,8 @@ two-way (rivers and months or years) bootstrap interval \citep[pigeonhole
 bootstrap;][]{owen2007}, and say how far single rivers differ: with the margins
 a new river's later-year days are expected to hold \fact{88--98\%} (95\%
 prediction range, random-effects meta-analysis;
-\citealp{dersimonian1986,higgins2009}). Note transparently that pooling raw
+\citealp{dersimonian1986,higgins2009}) in that region, but \fact{83--95\%} on
+81 Swiss rivers (Sect.~\ref{sec:regional}), so say the range is regional. Note transparently that pooling raw
 proportions near 0.90--0.95 slightly up-weights high-coverage rivers compared
 with a logit/Freeman--Tukey transform (and truncates prediction intervals at
 $[0,1]$). Say what each failure means for a user.}
@@ -822,6 +829,72 @@ $[0,1]$). Say what each failure means for a user.}
   \caption{Share of measurements inside the intervals at each stated level,
   without and with conformal margins (V19).}
   \label{fig:v19}
+\end{figure}
+
+\subsection{An exploratory regional check: 81 Swiss rivers}
+\label{sec:regional}
+\prompt{Outside the suite and not judged: unlike V20, no criteria were fixed
+before the models were run, so present it as exploratory and say so. Method:
+every CAMELS-CH gauge with water temperature and at least 3 complete years
+(\fact{81} rivers; \citealp{hoege2023camelsch,hoege2025camelschdata,nascimento2025camelschchem}),
+the notebook's defaults (version 8, Crank--Nicolson, DE then DE-MCMC of at
+most 20\,000 steps, AR(1) errors, cross-validation with conformal margins),
+and the last quarter of each record's complete years held out
+(\repo{notebooks/colab\_camels\_ch\_assessment.ipynb};
+summary by \repo{validation/camels\_ch\_regional.py} in
+\repo{validation/reports/CAMELS\_CH.md}). It also shows the cost at scale:
+\fact{5.3~min} per river (median), \fact{12} core-hours in all.}
+
+\prompt{Skill: held-out RMSE \fact{\SI{0.87}{\celsius}} (median; \fact{0.29--1.80}),
+only \fact{\SI{0.06}{\celsius}} above calibration, and ranked like the
+cross-validation RMSE (Spearman \fact{0.90}), which supports using
+cross-validation to judge a single river. NSE falls with elevation
+(\fact{$\rho=-0.77$}) while RMSE does not (\fact{$+0.04$}): alpine water
+temperature varies less, so NSE penalises those rivers for a smaller signal,
+not larger errors (Fig.~\ref{fig:regional}b,c). Recommend RMSE alongside NSE.
+The largest errors (\fact{1.3--\SI{1.8}{\celsius}}) are at gauges just
+below large lakes (the Rhône at Genève and Chancy, the Rhine at Neuhausen,
+the Linth at Weesen, the Limmat at Baden, the Aare at Ringgenberg), where a
+lumped air-to-water model has no lake storage; \fact{3 of the 4} chains that
+did not converge in 20\,000 steps are on such rivers (\fact{77 of 81}
+converged). CAMELS-CH has no lake flag, so this grouping is by map and should
+be stated as such.}
+
+\prompt{Intervals: on \fact{189\,306} held-out days the 90\% intervals held
+\fact{87.3\%} (\fact{85.4--89.0\%}) without the margins and \fact{87.5\%}
+(\fact{85.7--89.2\%}) with them; in June--August \fact{82.4\%}. Pooled, this is
+inside the range of V5 and V18 and repeats the summer shortfall of V14; the
+margins change little because cross-validation already found these intervals
+close to their level (median river \fact{89.6\% $\to$ 89.9\%}). What is new is
+the spread between rivers: \fact{33 of 81} rivers hold less than 88\% and
+\fact{9} less than 85\% (lowest \fact{63\%}, Ruggell), and a new Swiss river's
+later-year days would fall in \fact{83--95\%} (years as blocks; $I^2$
+\fact{79\%}), lower and wider than the \fact{88--98\%} of the frozen method
+on the north-eastern United States (V20). So the V20 range should not be
+quoted as general: it describes that region. Say that the margins assume
+the held-out errors are exchangeable with the cross-validation errors; a
+shift in the later years (warming, a changed regulation upstream) breaks
+that, and a river-by-river check is still needed.}
+
+\prompt{Parameters across the region: best fits sit at a bound for $a_4$
+(\fact{8} rivers) and $a_6$ (\fact{2}), and the 90\% posterior of $a_4$,
+$a_5$ and $a_6$ spans about \fact{a quarter to a third} of its allowed
+range. Correlations with catchment attributes are moderate at best
+(largest $|\rho|$ \fact{0.57}: $a_3$ falls with catchment area, $a_2$ with
+glacier fraction; $a_6$ and $a_8$ rise with elevation); of \fact{156} tests,
+\fact{72} have $p<0.05$ and \fact{55} survive a false-discovery-rate
+correction \citep{benjamini1995}. Report the corrected count. These are
+trends, not a way to set parameters at an ungauged river; that is a
+limit on the regionalisation named as future work.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{CAMELS_CH_regional.png}
+  \caption{CAMELS-CH, 81 Swiss rivers, held-out years. (a) Share of days
+  inside the 90\% interval by river, without and with conformal margins; the
+  band is the 95\% range for a new river from V20. (b, c) Held-out RMSE and
+  NSE against mean catchment elevation.}
+  \label{fig:regional}
 \end{figure}
 
 % =========================================================================
@@ -886,7 +959,11 @@ this as a limit for drought and abstraction questions.}
 \prompt{Limitations: a lumped model at one station; stationarity of the
 parameters under climate change and extrapolation (V10); intervals on the
 hottest days (V14); the exchangeability assumption behind the conformal
-margins; dependence on the prior bounds; the local nature of the sensitivity
+margins (on 81 Swiss rivers they did not lift the rivers whose later years
+fell short, Sect.~\ref{sec:regional}); rivers just below large lakes, which
+a lumped model without lake storage fits worst (\fact{1.3--\SI{1.8}{\celsius}});
+NSE as a measure across regions, which penalises rivers whose temperature
+varies little (alpine and glacial rivers); dependence on the prior bounds; the local nature of the sensitivity
 index. Position \pkg{} relative to machine-learning (e.g.\ LSTM) and
 process-based energy-balance models: ML often excels at multi-basin pooled
 prediction where dense covariates exist, whereas \aas{} requires only air
@@ -916,7 +993,11 @@ downstream commercial or closed-source integration.}
 
 \prompt{Three to five sentences: what \pkg{} is, the evidence, what it lets a
 user do that the Fortran did not, and future work (for example, multi-site
-calibration, or other error models).}
+calibration, or other error models). The regional check
+(Sect.~\ref{sec:regional}) bounds the multi-site ambition: calibrated
+parameters follow catchment attributes only moderately (largest $|\rho|$
+\fact{0.57}), so transfer to ungauged rivers needs more than single-site
+fits.}
 
 % =========================================================================
 \section*{Code and data availability}
@@ -927,8 +1008,12 @@ licences: Swiss data from FOEN
 (\repo{data/switzerland/README.md}); British Columbia data from
 \citet{moore2024data} (CC BY 4.0); north-eastern United States data from the
 USGS National Water Information System and Daymet version 4
-(\repo{data/usa\_northeast/README.md}, which gives their terms and citations). Say how to rerun the validation
-(\texttt{python validation/run\_all.py}).}
+(\repo{data/usa\_northeast/README.md}, which gives their terms and citations); CAMELS-CH and
+CAMELS-CH-Chem from Zenodo (\citealp{hoege2025camelschdata,nascimento2025camelschchem}; CC BY 4.0),
+downloaded by the notebook, not redistributed. Say how to rerun the validation
+(\texttt{python validation/run\_all.py}) and the regional check (run
+\repo{notebooks/colab\_camels\_ch\_assessment.ipynb}, then
+\texttt{python validation/camels\_ch\_regional.py <its results folder>}).}
 
 \section*{Author contributions}
 \prompt{CRediT roles.}

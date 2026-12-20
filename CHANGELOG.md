@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Added
+- **An exploratory regional check on 81 Swiss rivers (CAMELS-CH).**
+  `validation/camels_ch_regional.py` summarises a run of the CAMELS-CH
+  notebook (`reports/CAMELS_CH.md`, `results/CAMELS_CH_*.csv`,
+  `figures/CAMELS_CH_regional.png`). Not part of the suite and not judged.
+  Held-out RMSE 0.87 °C (median), 77 of 81 chains converged in 20,000 steps;
+  90% intervals held on 87.5% (85.7–89.2%) of held-out days with the margins,
+  but rivers differ more than in V20 (a new river 83–95%, against 88–98%).
+  The paper has a new subsection on it.
 - **Validation V20: the final method, once, on 30 rivers it has never seen.**
   After V19 the method was frozen, and V20, with its pass criteria (V19's), was
   written before any model was run on 30 USGS gauges of the north-eastern
@@ -81,6 +89,12 @@
 - **DE-MCMC notes when `uncertainty_options.ar1_rho` is set.** It applies only
   to FORWARD runs; DE-MCMC estimates rho from the calibration residuals, and
   now says so instead of ignoring the setting silently.
+- **CAMELS-CH notebook.** The DE generation limit is passed as
+  `optimization.n_run` (it was silently ignored), KGE is no longer read where
+  the package does not compute it, the comments list the real choices, and
+  zero-flow days in a river's held-out years are left out as gaps
+  (`val_zero_flow_days`), as calibration does, instead of stopping its
+  validation (versions 4 and 8).
 
 ### Housekeeping
 - Test files named after audit reports renamed by subject
