@@ -45,7 +45,7 @@ PAR = [1.0, 0.25, 0.3, 0.2, 0.5, 1.0, 0.4, 0.1]
 def _csv(path, start='2015-01-01', n_days=1461, seed=0):
     rng = np.random.default_rng(seed)
     dates = pd.date_range(start, periods=n_days, freq='D')
-    doy = dates.dayofyear.values
+    doy = dates.day_of_year.values
     df = pd.DataFrame({
         'Date': dates.strftime('%Y-%m-%d'),
         'T_air': 10 + 8 * np.sin(2 * np.pi * (doy - 110) / 365) + rng.normal(0, 2, n_days),

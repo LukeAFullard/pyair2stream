@@ -66,7 +66,7 @@ def test_a_period_counts_only_if_the_record_covers_all_its_days():
     # partial, and the errors are seasonal (zero over any whole year).
     days = pd.date_range("2001-07-19", "2004-03-03")
     obs = np.full(len(days), 10.0)
-    sim = obs + np.sin(2 * np.pi * (days.dayofyear.to_numpy() - 1) / 365.0)
+    sim = obs + np.sin(2 * np.pi * (days.day_of_year.to_numpy() - 1) / 365.0)
     table, yearly = bias_by_month(days, obs, sim)
     table = table.set_index("period")
     assert table.loc["All year", "n_years"] == 2                  # 2002 and 2003 only

@@ -32,13 +32,13 @@ SUMMER = (6, 7, 8)
 def _benchmarks(cal_csv: str, val_csv: str) -> dict:
     """Two simple predictions of the validation years, fitted on the calibration years only."""
     cal, val = pd.read_csv(cal_csv, parse_dates=["Date"]), pd.read_csv(val_csv, parse_dates=["Date"])
-    doy_c = np.minimum(cal.Date.dt.dayofyear, 365)
+    doy_c = np.minimum(cal.Date.dt.day_of_year, 365)
     clim = cal.groupby(doy_c).T_water.mean().reindex(range(1, 366))
     clim = pd.concat([clim.iloc[-15:], clim, clim.iloc[:15]]).rolling(31, center=True, min_periods=1).mean()
     clim = clim.iloc[15:-15]
     ok = cal.T_water.notna()
     slope, intercept = np.polyfit(cal.T_air[ok], cal.T_water[ok], 1)
-    return {"day-of-year average": clim.loc[np.minimum(val.Date.dt.dayofyear, 365)].to_numpy(),
+    return {"day-of-year average": clim.loc[np.minimum(val.Date.dt.day_of_year, 365)].to_numpy(),
             "air-temperature regression": (intercept + slope * val.T_air).to_numpy()}
 
 

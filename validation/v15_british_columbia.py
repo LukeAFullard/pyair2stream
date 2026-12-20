@@ -105,10 +105,10 @@ def _stats(obs, sim, mask=None):
 
 def _windows(rows):
     """Masks of the paper's heat-dome and drought windows (day of year, as in its scripts) for a period."""
-    doy = rows.date.dt.dayofyear.to_numpy()
+    doy = rows.date.dt.day_of_year.to_numpy()
     year = rows.date.dt.year.to_numpy()
-    hd = (pd.Timestamp(HEAT_DOME[0]).dayofyear, pd.Timestamp(HEAT_DOME[1]).dayofyear)
-    ad = (pd.Timestamp(DROUGHT[0]).dayofyear, pd.Timestamp(DROUGHT[1]).dayofyear)
+    hd = (pd.Timestamp(HEAT_DOME[0]).day_of_year, pd.Timestamp(HEAT_DOME[1]).day_of_year)
+    ad = (pd.Timestamp(DROUGHT[0]).day_of_year, pd.Timestamp(DROUGHT[1]).day_of_year)
     return {"heat dome": (doy >= hd[0]) & (doy <= hd[1]) & (year < 2022),
             "autumn drought": (doy >= ad[0]) & (doy <= ad[1]) & (year != 2021)}
 

@@ -111,7 +111,7 @@ def _folds(n_years, offset=0.0, sigma=0.6, rho=0.8, seed=0):
     folds = []
     for k in range(n_years):
         dates = pd.date_range(f"{2000 + k}-01-01", f"{2000 + k}-12-31")
-        doy = dates.dayofyear.to_numpy()
+        doy = dates.day_of_year.to_numpy()
         sim = 10 - 8 * np.cos(2 * np.pi * (doy - 20) / 365) + rng.normal(0, 1, len(dates))
         obs = sim + generate_ar1_noise(len(dates), sigma, rho, [(0, len(dates) - 1)], rng) + offset
         obs[rng.random(len(dates)) < 0.05] = -999.0          # a few unmeasured days
@@ -162,7 +162,7 @@ def test_years_without_enough_of_the_season_measured_are_skipped():
 
 def test_warmest_months():
     dates = pd.date_range("2000-01-01", "2001-12-31")
-    temps = -np.cos(2 * np.pi * (dates.dayofyear.to_numpy() - 30) / 365)    # warmest at the end of July
+    temps = -np.cos(2 * np.pi * (dates.day_of_year.to_numpy() - 30) / 365)    # warmest at the end of July
     assert warmest_months(dates, temps) == [6, 7, 8, 9]
     assert warmest_months(dates, -temps) == [1, 2, 3, 12]                   # southern hemisphere
 
