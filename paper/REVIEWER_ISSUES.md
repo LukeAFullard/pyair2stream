@@ -3,9 +3,9 @@
 This is a working note for the author, not package documentation. For each
 question it gives the evidence already in the repository, the answer the paper
 should give, and where in `main.tex` to give it. Numbers come from the full
-validation run at commit 0f7b994 (`validation/REPORT.md`). Re-run the validation
-before submission: the MCMC convergence rule and the jackknife formula have
-changed since then (see `CHANGELOG.md`, Unreleased).
+validation run at commit 156559e (`validation/REPORT.md`), made after the
+changes to the MCMC convergence rule and the jackknife formula; it reproduces
+every result of the earlier run at 0f7b994 (see `CHANGELOG.md`, Unreleased).
 
 ## Contribution and framing
 
@@ -173,13 +173,14 @@ licence follows the original.
 **20. "What does it cost to run?"**
 Evidence: one 9-year daily simulation under a millisecond; a DE calibration
 (about 30,000 simulations) about 20 s on one core; DE-MCMC and cross-validation
-minutes per river; the full validation about 5 h on 4 cores.
+minutes per river; the full validation 4 to 5 h on 4 cores.
 Answer: as in the Discussion prompt.
 
 ## Still to do before submission
 
-- Re-run the full validation (`python validation/run_all.py`) and update every
-  `\fact{}` in `main.tex` (74) and the figures quoted in the documentation.
+- Check every `\fact{}` in `main.tex` (74) against `validation/REPORT.md` and
+  the reports, then remove the markers. The run at 156559e gives the same
+  summaries as the one the facts were written from, apart from V2 D.
 - Turn the 58 `\prompt{}` blocks into text.
 - Mint the Zenodo DOI and replace `zenodo.XXXXXXX` in `main.tex` and the TODO
   in `CITATION.cff`; add the author affiliation.
