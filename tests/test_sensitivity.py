@@ -37,9 +37,8 @@ class TestSensitivity(unittest.TestCase):
 
             data.version = 8
             data.mod_num = 'RK4'
-            # sensitivity_analysis() re-reads the calibration data in FORWARD mode
-            # purely to restore state after a prior forward() call; pin Qmedia so
-            # the new FORWARD-mode guard (report 01) doesn't reject the reload.
+            # sensitivity_analysis() reloads the calibration data to restore state
+            # after any prior forward() call; pin Qmedia for the FORWARD-mode guard.
             data.Qmedia_user = 20.0
 
             # `eval_mask` is initialized in `detect_segments` or defaults.

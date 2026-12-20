@@ -18,7 +18,7 @@ BOUNDS = {'min': [-5, -5, -5, -1, 0, 0, 0, -1], 'max': [15, 1.5, 5, 1, 20, 10, 1
 def _csv(path, start='2015-01-01', n_days=1096, seed=0, drop=None):
     rng = np.random.default_rng(seed)
     dates = pd.date_range(start, periods=n_days, freq='D')
-    doy = dates.dayofyear.values
+    doy = dates.day_of_year.values
     df = pd.DataFrame({
         'Date': dates.strftime('%Y-%m-%d'),
         'T_air': 10 + 8 * np.sin(2 * np.pi * (doy - 110) / 365) + rng.normal(0, 2, n_days),
@@ -146,3 +146,19 @@ def test_a_run_into_a_shared_folder_describes_only_its_own_files(tmp_path):
     assert f"also holds {len(earlier) - len(replaced):,} file(s) from earlier runs" in summary
     assert "This run replaced these files of an earlier run: `parameters.txt`, `summary.html`, `summary.md`." in summary
     assert set(forward.files) >= replaced
+
+
+def test_stale_score_files_are_not_reported(tmp_path):
+    _csv(tmp_path / 'cal.csv')
+    out_dir = tmp_path / 'out'
+    out_dir.mkdir()
+    pd.DataFrame({'Metric': ['N', 'NSE', 'RMSE', 'MAE'], 'Value': [100, 0.1, 9.9, 8.8]}).to_csv(
+        out_dir / 'goodness_of_fit_validation_DE_NSE_S.csv', index=False
+    )
+    pd.DataFrame({'fold': ['pooled'], 'n_obs_held_out': [100], 'NSE': [0.2], 'KGE': [0.3], 'RMSE': [7.7]}).to_csv(
+        out_dir / 'cv_results.csv', index=False
+    )
+    result = pyair2stream.run(_config(tmp_path), verbose=False)
+    assert 'calibration' in result.scores
+    assert 'validation' not in result.scores
+    assert 'cross-validation' not in result.scores

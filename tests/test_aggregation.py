@@ -1,9 +1,8 @@
 """
-Tests for docs/audit/08_testing_gaps.md, Gap C (aggregation coverage).
+Tests for weekly and monthly time-resolution aggregation in `model.aggregation()`.
 
-Every other test in this suite uses `time_res = '1d'`, leaving the entire
-`unit == 'w'` and `unit == 'm'` branches of `model.aggregation()` (hand-
-translated 1-based-to-0-based index arithmetic) unexercised. This file:
+Exercises the `unit == 'w'` and `unit == 'm'` branches against independent
+pandas computations. This file:
 
 - Parametrizes aggregation over `{'1d', '1w', '2w', '1m'}` and checks each
   window's mean against an independent pandas computation (8.3).
@@ -76,9 +75,8 @@ def test_aggregation_1d_matches_raw_series():
 def test_aggregation_weekly_matches_pandas_resample(time_res, n_days):
     """
     Weekly aggregation windows are fixed-length `n_days`-day chunks starting
-    at the first real day (docs/audit/08, 8.3). Cross-checked against an
-    independent pandas `resample(..., origin='start')` computation, which
-    chunks the same way.
+    at the first real day. Cross-checked against an independent pandas
+    `resample(..., origin='start')` computation, which chunks the same way.
     """
     n_tot_raw = 100
     data, dates, values = _build_aggregation_data(n_tot_raw, time_res, prc=0.0)
@@ -99,7 +97,7 @@ def test_aggregation_weekly_matches_pandas_resample(time_res, n_days):
 
 
 def test_aggregation_monthly_matches_pandas_groupby():
-    """Monthly windows align to real calendar-month boundaries (docs/audit/08, 8.3)."""
+    """Monthly windows align to real calendar-month boundaries."""
     n_tot_raw = 730  # 2 full-ish years, well beyond a handful of months
     data, dates, values = _build_aggregation_data(n_tot_raw, '1m', prc=0.0)
 

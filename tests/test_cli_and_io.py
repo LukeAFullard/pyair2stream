@@ -1,22 +1,13 @@
 """
-Regression tests for docs/audit/05_cli_and_io_correctness.md.
+Tests for CLI dispatch, input/output handling, and calendar validation:
 
-1. Defect A: main() called aggregation()/statis() unconditionally before
-   dispatching to any run mode, so a pure FORWARD-mode projection (no T_water
-   at all -- the package's headline climate-projection use case) crashed with
-   "n_dat is 0 after aggregation" before ever reaching forward_mode()'s own
-   (correct) has_obs handling.
-2. Defect B: a validation period shorter than one year returned from
-   read_Tseries before data.n_tot was overwritten, so it silently retained the
-   calibration value and passed main.forward()'s `if data.n_tot < 365` guard,
-   re-running "validation" on the calibration arrays.
-3. Defect C: every output CSV was written with the 365-day warm-up block
-   (Year=-999) still in it, breaking pd.to_datetime and row-count expectations
-   for anyone reading the file directly.
-4. Defect D: a non-standard-calendar (e.g. 360-day GCM) series either failed
-   validation outright or, if padded to fake Gregorian dates, silently
-   misaligned the seasonal term. `calendar: noleap` computes tt from the dates
-   without 29 February; `360_day` is refused with how to convert the file.
+1. Pure FORWARD-mode projections without `T_water` observations run cleanly
+   through `main()` without calling `aggregation()` or `statis()`.
+2. Short (< 30 days) validation records skip validation without reusing
+   calibration arrays.
+3. Output CSVs omit the 365-day warm-up block and parse as real dates.
+4. `calendar: noleap` computes `tt` without 29 February; `360_day` is refused
+   with conversion guidance.
 """
 
 import os
@@ -55,8 +46,7 @@ def _write_series_csv(path, n_days, start='2001-01-01', with_twat=True, q_scale=
 
 class TestCliAndIoCorrectness(unittest.TestCase):
     def test_pure_projection_runs_to_completion_through_main(self):
-        # Defect A: a forcing CSV with NO T_water column, run through the actual
-        # CLI entry point (main()) in FORWARD mode, must not crash.
+        # A forcing CSV with NO T_water column, run through main() in FORWARD mode, must not crash.
         with tempfile.TemporaryDirectory() as tmp:
             csv_path = os.path.join(tmp, 'future.csv')
             n_days = 400
@@ -90,7 +80,7 @@ class TestCliAndIoCorrectness(unittest.TestCase):
             self.assertTrue((df['Twat_mod'] != -999.0).any())
 
     def test_short_validation_period_skips_cleanly(self):
-        # Defect B: a too-short (< 30 days) validation file must not silently re-run
+        # A too-short (< 30 days) validation file must not silently re-run
         # "validation" on the calibration arrays.
         with tempfile.TemporaryDirectory() as tmp:
             cal_csv = os.path.join(tmp, 'cal.csv')
@@ -126,7 +116,7 @@ class TestCliAndIoCorrectness(unittest.TestCase):
             self.assertEqual(len(lines), 2)
 
     def test_output_csv_has_no_warmup_rows_and_parses_cleanly(self):
-        # Defect C: output CSVs must not contain the 365-day warm-up block, and
+        # Output CSVs must not contain the 365-day warm-up block, and
         # every row must parse as a real date.
         with tempfile.TemporaryDirectory() as tmp:
             csv_path = os.path.join(tmp, 'cal.csv')
@@ -159,7 +149,7 @@ class TestCliAndIoCorrectness(unittest.TestCase):
             pd.to_datetime(df[['Year', 'Month', 'Day']])  # must not raise
 
     def test_360_day_calendar_series_raises_under_default_standard_calendar(self):
-        # Defect D: a genuine non-standard-calendar series (here, a noleap year
+        # A genuine non-standard-calendar series (here, a noleap year
         # with Feb 29 stripped) must raise a clear error under the default
         # 'standard' calendar rather than being silently accepted.
         with tempfile.TemporaryDirectory() as tmp:

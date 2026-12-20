@@ -1,5 +1,5 @@
 """
-Regression tests for docs/audit/11_ensemble_divergence_handling.md.
+Tests for per-draw numerical divergence handling in posterior and forward ensembles.
 
 `check_numerical_divergence` only ever ran on the single deterministic best-fit
 simulation -- never inside the posterior/prediction-interval ensemble loops in

@@ -26,7 +26,7 @@ def close_figures():
 def _ensemble(n=200, days=731, seed=0):    # 2020 (a leap year) and 2021
     rng = np.random.default_rng(seed)
     dates = pd.date_range("2020-01-01", periods=days, freq="D")
-    base = 10 + 8 * np.sin(2 * np.pi * (dates.dayofyear.to_numpy() - 110) / 365)
+    base = 10 + 8 * np.sin(2 * np.pi * (dates.day_of_year.to_numpy() - 110) / 365)
     return base + rng.normal(0, 1, (n, days)), dates
 
 

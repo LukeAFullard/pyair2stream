@@ -1,20 +1,18 @@
 """
-Regression tests for defects found in the September 2026 correctness review.
+Tests that inputs and settings which would give a wrong result without any error
+are handled correctly or refused:
 
-Each test reproduces a defect that previously produced a wrong result with no
-error:
-
-- a `-999` missing-value marker in `T_air` was simulated as -999 degC;
-- unused parameters in `parameters_forward` changed the CRN physics;
-- invalid `version`/`run_mode`/`integrator`/bounds were silently accepted;
-- DE-MCMC was not reproducible across processes despite `random_seed`;
-- gap-tolerant cross-validation scored a different sample than `statis()` used;
-- the goodness-of-fit "R2" was actually NSE;
-- a calibration-period prediction band was drawn on the validation plot;
-- FORWARD runs not starting on 1 January had an out-of-phase warm-up;
-- daily prediction intervals used the residual SD of weekly/monthly means;
-- saved ensembles held ~-999 values on gap days;
-- a FORWARD run overwrote the calibration's `calibration_metadata.json`.
+- a `-999` missing-value marker in `T_air` is treated as missing, not as -999 degC;
+- unused parameters in `parameters_forward` do not change the physics;
+- invalid `version`/`run_mode`/`integrator`/bounds are refused;
+- DE-MCMC with `random_seed` is reproducible across processes;
+- gap-tolerant cross-validation scores the same sample as `statis()`;
+- the goodness-of-fit "R2" is the squared correlation, not NSE;
+- the validation plot shows no calibration-period prediction band;
+- FORWARD runs not starting on 1 January have an in-phase warm-up;
+- daily prediction intervals use the residual SD of daily values, not of weekly/monthly means;
+- saved ensembles hold no -999 values on gap days;
+- a FORWARD run does not overwrite the calibration's `calibration_metadata.json`.
 
 It also covers FORWARD runs taking their parameters from `calibration_metadata.json`,
 and a missing validation file stopping the run instead of skipping validation.
@@ -45,7 +43,7 @@ PAR = [1.0, 0.25, 0.3, 0.2, 0.5, 1.0, 0.4, 0.1]
 def _csv(path, start='2015-01-01', n_days=1461, seed=0):
     rng = np.random.default_rng(seed)
     dates = pd.date_range(start, periods=n_days, freq='D')
-    doy = dates.dayofyear.values
+    doy = dates.day_of_year.values
     df = pd.DataFrame({
         'Date': dates.strftime('%Y-%m-%d'),
         'T_air': 10 + 8 * np.sin(2 * np.pi * (doy - 110) / 365) + rng.normal(0, 2, n_days),
@@ -158,8 +156,7 @@ def test_forward_unused_parameters_ignored_by_every_integrator(tmp_path, version
                      Qmedia=4.5, parameters_forward=par)
         call_model(data)
         sims[integ] = data.Twat_mod[365:].copy()
-    # Different integrators solve the same equation: agreement to well under 0.5 degC
-    # (previously CRN differed from RK4 by 1.3-10 degC here).
+    # Different integrators solve the same equation: agreement to well under 0.5 degC.
     assert np.max(np.abs(sims['CRN'] - sims['RK4'])) < 0.5
     assert np.max(np.abs(sims['CRN'] - sims['EXP'])) < 0.5
 
@@ -422,7 +419,7 @@ def test_goodness_of_fit_reports_nse_and_r2_separately(tmp_path):
     assert gof['NSE'] < 0.9
 
 
-# --- Added checks -------------------------------------------------------------
+# --- Further checks -------------------------------------------------------------
 
 def test_interval_coverage_reports_share_of_observations_inside(tmp_path):
     _csv(tmp_path / 'cal.csv')

@@ -123,13 +123,7 @@ class TestOptimization(unittest.TestCase):
         self.assertTrue(len(env_ar1) > 0)
 
     def test_forward_mode_rho_priority(self):
-        # We need a dummy chain to test forward_mode envelopes. Seeded (rather than
-        # the previous bare np.random.rand) so this stays a deterministic, known-
-        # non-divergent chain under RK4 -- an unseeded draw could occasionally
-        # sample a genuinely unstable RK4 parameter set, which the per-draw
-        # divergence guard (docs/audit/11_ensemble_divergence_handling.md) now
-        # correctly excludes/reports rather than silently ignoring, and this test
-        # is about the rho-resolution branches, not divergence handling.
+        # Seeded chain so RK4 draws stay non-divergent while testing rho resolution.
         rng = np.random.default_rng(123)
         chain_path = os.path.join(self.data.folder, "dummy_chain.csv")
         pd.DataFrame(rng.random((10, 8)), columns=[f"par_{i+1}" for i in range(8)]).to_csv(chain_path, index=False)
@@ -243,8 +237,7 @@ class TestOptimization(unittest.TestCase):
         self.assertTrue(os.path.exists(expected_csv))
         df = pd.read_csv(expected_csv)
         # We initialized n_tot = 375 (365 warm-up + 10 real days) in setUp.
-        # forward() now drops the warm-up block on write (report 05, Defect C), so
-        # the CSV has only the 10 real days.
+        # forward() drops the warm-up block on write, leaving the 10 real days.
         self.assertEqual(len(df), 10)
 
 if __name__ == '__main__':

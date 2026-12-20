@@ -1,0 +1,185 @@
+# Likely reviewer questions for the methods paper
+
+This is a working note for the author, not package documentation. For each
+question it gives the evidence already in the repository, the answer the paper
+should give, and where in `main.tex` to give it. Numbers come from the full
+validation run at commit 0f7b994 (`validation/REPORT.md`). Re-run the validation
+before submission: the MCMC convergence rule and the jackknife formula have
+changed since then (see `CHANGELOG.md`, Unreleased).
+
+## Contribution and framing
+
+**1. "This is a port. What is new science?"**
+Evidence: the comparison table (Sect. "What pyair2stream adds"); the stability
+analysis (V2, V6, V13); uncertainty quantification and its validation (V4, V5,
+V18 to V20).
+Answer: give three contributions: (i) the finding that explicit schemes fail
+on published parameter sets without any warning, with a check that catches
+this; (ii) uncertainty methods for autocorrelated errors, tested against
+criteria stated in advance; (iii) validation on 56 rivers, including 30 chosen
+by a rule before any model was run on them (V20). Keep the port itself short.
+
+**2. "Are the claims about errors in the Fortran fair to its authors?"**
+Evidence: V1 (same results under the same settings); METHODS §17 lists each
+difference and why it was made.
+Answer: separate "differences in defaults" (CRN, DE) from "corrections" (the
+PSO initial best, the PSO stopping test, weekly aggregation, the seasonal phase
+of records not starting on 1 January). Give the Fortran line or behaviour for
+each one. Say that the model and its science are the original authors'.
+
+**3. "Is the 2015 paper's use of RK4 wrong?"**
+Evidence: the 2015 (RK4) parameters run with CRN differ from the published
+errors by up to 0.32 °C (V13). The 2016 (CRN) parameters diverge with RK4 in 8
+of 15 sets (V2); in V6 the stability check stops RK4 in 10 of 15 sets.
+Answer: a calibration with RK4 learns to stay inside RK4's limit, so the 2015
+results are consistent with the scheme they used. The risk is in reusing
+parameters with another scheme, or running scenarios at other discharges.
+State V2 and V6 as separate checks so that 8 and 10 do not look inconsistent.
+
+## Error model and likelihood
+
+**4. "A single AR(1) is too simple: errors are heteroscedastic, seasonal, and
+have fast and slow parts."**
+Evidence: V4 cases H and I (fast + slow noise: 90% intervals held 90.2% and
+90.0%); V9 (weekly ρ holds the 90% ranges
+at 89–96%, ρ from consecutive days at 78–89%); METHODS §12 "Error
+persistence".
+Answer: the weekly-scale ρ is an effective approximation that keeps 7- and
+30-day means calibrated. Cite McInerney et al. (2020) for richer models, and
+name these as future work.
+
+**5. "σ and ρ are fixed at the best fit, not sampled."**
+Evidence: METHODS §13 ("their own uncertainty is not added").
+Answer: say so in the uncertainty section. The argument to make, and if
+possible show for one river, is that with several years of daily residuals
+their sampling error is small next to the misses the coverage checks find, and
+that the conformal margins absorb what remains at a site. Do not claim the
+intervals are fully Bayesian.
+
+**6. "Is the DE-MCMC converged? Split-R̂ over coupled ensemble walkers is
+optimistic."**
+Evidence: the convergence rule (at least 50 autocorrelation times after
+burn-in, split-R̂ < 1.01); the known-answer correlated-Gaussian test
+(`tests/test_mcmc_sampler.py`); runs that did not converge are reported (V15:
+6 of 23 stations within 100,000 steps; V18: 17 of 23 with both ρ; V20: 29 of
+30).
+Answer: report the counts that did not converge and exclude them from the
+coverage results, as now. Mention that split-R̂ across walkers of one ensemble
+is a weaker check than independent chains, which is why the 50τ rule is
+strict.
+
+## Parameters
+
+**7. "The parameters are not identifiable (equifinality)."**
+Evidence: published parameters lie outside both the DE-MCMC and the jackknife
+intervals at several British Columbia stations; the published a4 is at or near
+its lower bound at 14 of 23 stations; the optimizer seed alone changed
+jackknife standard errors by a factor of 0.65 to 1.41 (METHODS §11;
+`docs/PUBLISHED_RESULTS.md`).
+Answer: state it plainly. The package reports predictions with intervals; the
+parameters should not be interpreted one at a time. This is also why two
+independent parameter-interval methods are given.
+
+**8. "The prior is uniform within bounds taken from the original authors.
+Do results depend on them?"**
+Evidence: V4 synthetic cases; a4 at its bound (item 7).
+Answer: name it as a limitation (already in the Discussion prompt). If time
+allows, add one sensitivity run with wider bounds for one river.
+
+**9. "One-at-a-time sensitivity is not global sensitivity."**
+Answer: agreed; it is a local diagnostic. The DE-MCMC correlation matrix and
+dotty plots show interactions. A Sobol analysis is out of scope.
+
+## Intervals, coverage and probabilities
+
+**10. "The intervals undercover on held-out data."**
+Evidence: 90% intervals held on 84.8–90.0% of validation days (V5), 86.3% of
+held-out days in British Columbia (V18), and less on the hottest days for
+version 5 (83–84%, V14). V5, V14 and V18 fail their criteria.
+Answer: report the failures, as the paper plans to. The cause is error the
+model structure cannot represent, not the sampler: V4 passes on synthetic data
+where the error model is correct (cases H and I there test a fast + slow error
+an AR(1) only approximates). With the conformal margins, 90% intervals held on
+89.5% of held-out days and 90.7% of later-year days in British Columbia (V19),
+and on 89.6–93.0% of days and 7- and 30-day means on new rivers (V20).
+
+**11. "Who chose the pass criteria?"**
+Evidence: V20's criteria (V19's) were fixed before any model was run on its 30
+rivers (`CHANGELOG.md`, Unreleased).
+Answer: state where criteria were fixed in advance (V20) and where they were
+set during development (the others). Do not call V1 to V19 pre-registered.
+
+**12. "Conformal margins: what guarantee do they have?"**
+Evidence: `cross_validation.conformal_margin` takes the plain quantile of the
+held-out scores, each year weighted equally, without the (n + 1)/n correction.
+Answer: no exact finite-sample guarantee; the margins are checked out of
+sample instead (`inside_after`, V19, V20). Exchangeability of years fails
+under a trend in climate or in the catchment, and one margin is used for all
+seasons. Both are stated in the Conformal margins prompt.
+
+**13. "Pooling coverage across rivers."**
+Evidence: two-way (pigeonhole) bootstrap intervals; random-effects
+meta-analysis of rivers (Cochran's Q, I², prediction range for a new river).
+Answer: pooling raw proportions near 0.9 slightly favours high-coverage
+rivers compared with a logit transform; the prediction range is truncated at
+[0, 1]. Say this in one sentence (already in the prompt).
+
+**14. "Are the exceedance probabilities reliable?"**
+Evidence: V9 fails: on real rivers the 90% ranges of yearly statistics held in
+80–93% of river-years; Brier skill score −0.03 to 0.42 against past-year
+frequencies, 0.11 to 0.51 after the cross-validated correction.
+Answer: report as is. The additive correction suits peaks better than counts
+of days above a threshold, which are bounded at zero (V18).
+
+## Use beyond the calibration data
+
+**15. "Can the model be used for climate-change scenarios?"**
+Evidence: V10 fails: calibrated on the coolest or highest-flow third of the
+years, the model predicted the warmest and lowest-flow years better than both
+simple alternatives in 10 of 12 cases, but 90% intervals held on 83.6–91.6%.
+Answer: extrapolation works for the mean prediction within the range tested;
+intervals are less reliable. Parameters may change with climate (Discussion).
+
+**16. "How does it compare with regression, machine learning and
+energy-balance models?"**
+Evidence: V17: version 8 beat every regression on 3 of 3 Swiss and 20 of 23
+British Columbia rivers.
+Answer: keep the comparison to simple benchmarks, which the package and
+validation cover. Position against LSTM and energy-balance models in the
+Discussion (already prompted), without claiming to be better.
+
+**17. "Are the validation rivers representative?"**
+Evidence: Switzerland (the original authors' 3 rivers), British Columbia (23,
+from an independent group's study), north-eastern United States (30, selected
+by a stated rule, `data/usa_northeast/download.py`). V20 uses Daymet air
+temperature at the gauge, not a station measurement. 08HA002 is regulated.
+Answer: say what kinds of river the three regions do not cover (for example
+large regulated rivers, or arid and intermittent rivers).
+
+## Software
+
+**18. "How was the software tested?"**
+Evidence: 526 tests; golden tests against the compiled Fortran (they need the
+`fortran/upstream` submodule and gfortran, README "Is it correct?"); CI on
+several Python versions and the locked dependencies.
+Answer: as in the Software testing prompt.
+
+**19. "Licence."**
+Evidence: CC BY-SA 3.0, inherited from the original code.
+Answer: reviewers may note that Creative Commons licences are not designed for
+software. A change would need the original authors' agreement; say that the
+licence follows the original.
+
+**20. "What does it cost to run?"**
+Evidence: one 9-year daily simulation under a millisecond; a DE calibration
+(about 30,000 simulations) about 20 s on one core; DE-MCMC and cross-validation
+minutes per river; the full validation about 5 h on 4 cores.
+Answer: as in the Discussion prompt.
+
+## Still to do before submission
+
+- Re-run the full validation (`python validation/run_all.py`) and update every
+  `\fact{}` in `main.tex` (74) and the figures quoted in the documentation.
+- Turn the 58 `\prompt{}` blocks into text.
+- Mint the Zenodo DOI and replace `zenodo.XXXXXXX` in `main.tex` and the TODO
+  in `CITATION.cff`; add the author affiliation.

@@ -1,11 +1,9 @@
 """
-Acceptance tests for docs/audit/06_diagnostics_and_plots.md.
+Tests for diagnostics, plotting, multiprocessing PSO history, and sensitivity analysis.
 
-Covers: dotty-plot column selection by name (Defect A / 6.1), PSO history NSE/R2/MAE
-surviving the multiprocessing boundary (Defect C / 6.3), sensitivity_analysis using
-calibration-derived (not stale validation) segments (Defect D / 6.4), the
-sensitivity-index normalization mode (Defect E / 6.5), and the gap-aware residual ACF
-(Defect F / 6.6).
+Covers: dotty-plot column selection by name, PSO history NSE/R2/MAE propagation
+across multiprocessing workers, sensitivity_analysis using calibration-derived
+segments, sensitivity-index normalization modes, and gap-aware residual ACF.
 """
 
 import os
@@ -47,8 +45,7 @@ def test_select_dotty_data_uses_names_not_position():
     assert n_par == 8
     assert parset.shape == (3, 8)
     np.testing.assert_array_equal(eff, df_0['eff_index'].to_numpy())
-    # The best (highest NSE/eff_index) row is index 1; under the old positional bug,
-    # eff would have been MAE and the "best" row would have been index 2 instead.
+    # The best (highest NSE/eff_index) row is index 1 (MAE would pick index 2).
     assert int(np.argmax(eff)) == 1
 
 
@@ -117,7 +114,7 @@ def _build_pso_data(folder):
 
 
 def test_pso_history_records_real_nse_r2_mae():
-    folder = 'test_report06_pso_output'
+    folder = 'test_pso_history_output'
     try:
         data = _build_pso_data(folder)
         data.n_particles = 8
@@ -199,9 +196,7 @@ def test_sensitivity_analysis_uses_calibration_segments_not_stale_validation():
 
         # Now poison data.segments/eval_mask the way a prior main.forward() run
         # left them: stale segments/mask derived from a *different* (here,
-        # deliberately wrong) window, simulating report 06's confirmed Defect D
-        # scenario where validation-derived segments survived into the
-        # sensitivity analysis.
+        # deliberately wrong) window so stale validation-derived segments are present.
         data.segments = [(365, 380)]
         data.eval_mask = np.zeros(data.n_tot, dtype=bool)
 
@@ -209,7 +204,7 @@ def test_sensitivity_analysis_uses_calibration_segments_not_stale_validation():
 
         assert data.segments == expected_segments, (
             "sensitivity_analysis used stale segments instead of re-deriving them "
-            "from the calibration data (docs/audit/06_diagnostics_and_plots.md, Defect D)"
+            "from the calibration data"
         )
 
 
@@ -252,7 +247,7 @@ def test_sensitivity_index_range_mode_not_invariant_to_bound_rescaling():
     idx_wide = df_range_wide.set_index('Parameter')['Sensitivity_Index']
     # Under range-relative normalization, widening the bounds widens the absolute
     # perturbation applied, so the reported index is NOT expected to match --
-    # this is the documented behaviour (docs/audit/06_diagnostics_and_plots.md, 6.5).
+    # matching the documented range-relative normalization behaviour.
     assert not np.allclose(idx_narrow.to_numpy(), idx_wide.to_numpy(), equal_nan=True)
 
 

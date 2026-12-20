@@ -26,7 +26,7 @@ def _folds(n_years, true_sigma, model_sigma=0.6, rho=0.8, seed=0):
     folds = []
     for k in range(n_years):
         dates = pd.date_range(f"{2000 + k}-01-01", f"{2000 + k}-12-31")
-        sim = 10 - 8 * np.cos(2 * np.pi * (dates.dayofyear.to_numpy() - 20) / 365)
+        sim = 10 - 8 * np.cos(2 * np.pi * (dates.day_of_year.to_numpy() - 20) / 365)
         obs = sim + generate_ar1_noise(len(dates), true_sigma, rho, [(0, len(dates) - 1)], rng)
         obs[rng.random(len(dates)) < 0.05] = -999.0
         folds.append(FoldResult(fold_id=k, label=str(2000 + k), held_out_start=dates[0], held_out_end=dates[-1],

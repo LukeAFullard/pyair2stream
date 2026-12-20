@@ -156,18 +156,27 @@ def largest_growth(data: CommonData) -> dict:
     best, start, end = 0.0, None, None
     with np.errstate(divide='ignore', invalid='ignore'):
         for first, last in segments:
-            log_r = np.log10(np.abs(R[first:last]))       # the steps from day `first` to day `last`
+            log_r = np.log10(np.abs(R[first:last]))       # steps from day `first` to day `last`
             if log_r.size == 0:
                 continue
-            # A factor of 0 wipes a difference out, and an undefined one ends the stretch.
-            log_r = np.where(np.isfinite(log_r), log_r, -300.0)
-            # The largest sum of log10|R_j| over a run of consecutive steps.
-            s = np.concatenate(([0.0], np.cumsum(log_r)))
-            gain = s - np.minimum.accumulate(s)
-            k = int(np.argmax(gain))
-            if gain[k] > best:
-                best = float(gain[k])
-                start, end = first + int(np.argmin(s[:k + 1])), first + k
+            cur = 0.0
+            cur_start = 0
+            for j, val in enumerate(log_r.tolist()):
+                if math.isinf(val) and val > 0.0:
+                    return {'growth': float('inf'), 'log10_growth': float('inf'),
+                            'start': first + j, 'end': first + j + 1}
+                # A factor of 0 wipes a difference out, and an undefined one ends the stretch.
+                if not math.isfinite(val):
+                    cur = 0.0
+                    cur_start = j + 1
+                    continue
+                cur += val
+                if cur <= 0.0:
+                    cur = 0.0
+                    cur_start = j + 1
+                elif cur > best:
+                    best = cur
+                    start, end = first + cur_start, first + j + 1
     growth = float('inf') if best > 308.0 else float(10.0 ** best)
     return {'growth': growth, 'log10_growth': best, 'start': start, 'end': end}
 
@@ -609,8 +618,7 @@ def detect_segments(data: CommonData) -> None:
     Builds data.segments and data.eval_mask.
     """
     data.segments = []
-    # In legacy mode or not gap_tolerant, the segment is the whole data (starting from 365)
-    # and the mask covers everything.
+    # Outside gap-tolerant mode, evaluate the entire record after the 365-day warm-up block.
     if not data.gap_tolerant:
         data.eval_mask = np.zeros(data.n_tot, dtype=np.bool_)
         if data.n_tot > 365:
@@ -655,12 +663,8 @@ def prepare_evaluation(data: CommonData) -> None:
 
     This must run after every load of Tair/Q/Twat_obs/n_tot (handled by
     `read_Tseries`), and after any later in-place mutation of those arrays (e.g.
-    cross-validation folds) -- not only in gap-tolerant mode. Report 03 found
-    `eval_mask` was previously left `None` for the whole non-gap-tolerant
-    workflow, and that a `data.segments is None` staleness check let stale
-    segments survive a later mutation of the underlying data. Idempotent and
-    cheap enough to call unconditionally rather than cached with an `is None`
-    check.
+    cross-validation folds) -- not only in gap-tolerant mode. It is idempotent and
+    cheap enough to call unconditionally rather than caching with an `is None` check.
     """
     detect_segments(data)
 
@@ -966,9 +970,5 @@ def funcobj(data: CommonData) -> float:
     data.current_nse = current_nse
     data.current_r2 = current_r2
     data.current_mae = current_mae
-
-    # Handle print warning consistency from original Python port
-    if ind == -999.0 and fun_obj_type == 1:
-        pass # The python version used to print "Warning: KGE undefined"
 
     return np.float64(ind)

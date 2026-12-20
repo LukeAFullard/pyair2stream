@@ -108,7 +108,7 @@ def straight_line(cal, gone):
 def seasonal_average(cal, gone):
     """Each missing day gets the mean air temperature of that day of the year in the other years,
     smoothed over 15 days."""
-    doy = cal.Date.dt.dayofyear.clip(upper=365)
+    doy = cal.Date.dt.day_of_year.clip(upper=365)
     mean = cal.T_air[~gone].groupby(doy[~gone]).mean().reindex(range(1, 366)).interpolate()
     wrapped = pd.concat([mean.iloc[-7:], mean, mean.iloc[:7]])
     smooth = wrapped.rolling(15, center=True).mean().iloc[7:-7]

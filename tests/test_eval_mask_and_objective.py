@@ -1,17 +1,13 @@
 """
-Regression tests for docs/audit/03_objective_function_and_masks.md.
+Tests for evaluation masking and objective-function sample alignment.
 
 Two masks control which days count: `data.segments` (contiguous valid-forcing
 blocks) and `data.eval_mask` (days eligible for scoring, built by
-`detect_segments`/`prepare_evaluation`). Before this fix:
+`detect_segments`/`prepare_evaluation`). These tests verify that:
 
-- Defect A: in gap-tolerant mode, `statis()` summed over every window
-  `aggregation()` emitted, while `funcobj()` additionally skipped windows
-  failing `eval_mask` -- so NSE/KGE/R2 were computed from mismatched samples.
-- Defect B: `eval_mask` was only ever built when `gap_tolerant: true`, so it
-  stayed `None` for the whole default (non-gap-tolerant) workflow, and the
-  MCMC likelihood's own daily `Twat_obs != -999.0` mask then double-counted
-  the warm-up block (a verbatim copy of year one) as real observations.
+- In gap-tolerant mode, `statis()` and `funcobj()` score the exact same windows.
+- `eval_mask` is always built (even outside gap-tolerant mode) so the warm-up
+  block is never double-counted as real observations in MCMC likelihoods.
 
 These tests check that:
 1. `n_dat` after `aggregation()` equals the number of windows `funcobj()`
@@ -60,8 +56,8 @@ def _build_gap_tolerant_data(warmup_drop_days, n_real_days=200, min_segment_days
     data.flag_par = np.ones(8, dtype=bool)
     data.date = np.zeros((n_tot, 3), dtype=np.int32)
     data.tt = np.array([((i % 365) + 1) / 365.0 for i in range(n_tot)])
-    # Observations exist for the entire real record, INCLUDING inside each
-    # segment's warmup_drop_days -- this is exactly what makes Defect A bite.
+    # Observations exist for the entire real record, including inside each
+    # segment's warmup_drop_days, verifying statis() and funcobj() exclude them alike.
     data.Twat_obs = np.full(n_tot, -999.0)
     data.Twat_obs[365:] = 12.0 + 3.0 * np.sin(np.linspace(0, 4 * np.pi, n_real_days))
     data.Twat_mod = np.zeros(n_tot)
@@ -195,7 +191,7 @@ class TestEvalMaskAndObjective(unittest.TestCase):
                 meta = json.load(f)
 
         # N must be the number of REAL observations (index >= 365), not n_tot
-        # (which double-counts the warm-up copy of year one -- report 03, Defect B).
+        # (excluding the warm-up copy of year one).
         self.assertEqual(meta['n_valid_pairs'], n_days)
         self.assertNotEqual(meta['n_valid_pairs'], n_tot)
 

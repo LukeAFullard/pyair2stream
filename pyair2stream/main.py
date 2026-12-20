@@ -129,8 +129,7 @@ def write_yearly_statistics_check(data: CommonData, folds) -> None:
 def run_optimizer(data: CommonData) -> None:
     """
     Dispatches to the correct optimizer based on data.runmode, passing
-    `data.random_seed` through for reproducibility. `None`
-    (the default) reproduces the previous unseeded behaviour.
+    `data.random_seed` through for reproducibility. `None` (the default) runs unseeded.
     """
     if data.runmode == 'FORWARD':
         forward_mode(data)

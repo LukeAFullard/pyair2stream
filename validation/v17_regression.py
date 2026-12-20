@@ -108,10 +108,10 @@ def regressions(cal, held):
         coef, [_averaged(held.T_air.to_numpy(float), days), log_q(held.Discharge)])
     chosen["air averaged and discharge"] = days
 
-    doy_c = np.minimum(cal.Date.dt.dayofyear, 365)
+    doy_c = np.minimum(cal.Date.dt.day_of_year, 365)
     clim = cal.groupby(doy_c).T_water.mean().reindex(range(1, 366))
     clim = pd.concat([clim.iloc[-15:], clim, clim.iloc[:15]]).rolling(31, center=True, min_periods=1).mean()
-    out["day-of-year average"] = clim.iloc[15:-15].loc[np.minimum(held.Date.dt.dayofyear, 365)].to_numpy()
+    out["day-of-year average"] = clim.iloc[15:-15].loc[np.minimum(held.Date.dt.day_of_year, 365)].to_numpy()
     return out, chosen
 
 

@@ -75,7 +75,7 @@ print("\n" + table.to_string(index=False))
 meta = json.load(open(os.path.join(HERE, "output", "versions", "v8", "calibration", "calibration_metadata.json")))
 a1, a2, a3, a4, a5, a6, a7, a8 = meta["par_best"]
 d = measured.assign(Date=pd.to_datetime(measured.Date))
-t = d.Date.dt.dayofyear / np.where(d.Date.dt.is_leap_year, 366, 365)      # time of year (METHODS §5)
+t = d.Date.dt.day_of_year / np.where(d.Date.dt.is_leap_year, 366, 365)      # time of year (METHODS §5)
 theta = d.Discharge / meta["qmedia"]
 air = (a1 + a2 * d.T_air) / a3
 flow = (a5 + a6 * np.cos(2 * np.pi * (t - a7))) / a8

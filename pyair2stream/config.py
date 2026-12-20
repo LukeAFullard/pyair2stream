@@ -121,7 +121,7 @@ class CommonData:
     # don't need `getattr(data, 'uncertainty_options', {})`.
     uncertainty_options: Optional[dict] = None
 
-    # Top-level calibration seed. None reproduces the previous unseeded behaviour.
+    # Top-level calibration seed. None runs unseeded.
     random_seed: Optional[int] = None
     # How a FORWARD run with prediction intervals chose its parameter sets, for the summary:
     # {"seed": int or None, "source": "forward_options.random_seed" / "random_seed" / None,
