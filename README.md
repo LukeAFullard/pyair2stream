@@ -326,7 +326,7 @@ skip, so a passing run always means the Fortran comparison ran):
 git submodule update --init --recursive
 pip install -e . pytest
 pytest tests/
-python validation/run_all.py --quick     # about 2 minutes; the full suite takes about 5 hours on 4 cores
+python validation/run_all.py --quick     # about 2 minutes; the full suite takes 4 to 5 hours on 4 cores
 ```
 
 ## Differences from the original Fortran

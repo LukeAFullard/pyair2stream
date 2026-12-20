@@ -39,7 +39,7 @@
   alone. Every level from 50% to 99% now holds to within 1.5 points. V9's
   synthetic data are made the same way.
 - **One validation run for every check.** All 20 checks now come from the same
-  full run, at one commit (about 5 hours on 4 cores).
+  full run, at one commit (4 to 5 hours on 4 cores).
 - **README and documentation** quote the coverages of this run with their
   confidence intervals, and V20.
 - **MCMC convergence counts only the steps after burn-in.** A DE-MCMC run now
@@ -55,14 +55,17 @@
   held out (m = n, the default) nothing changes. `jackknife_rows` raises
   `ValueError` for fewer than 2 folds or for `n_blocks` smaller than the number
   of folds.
-- **Validation figures quoted in the documentation predate these two
-  changes.** They come from the full run at commit 0f7b994 (see
-  `validation/REPORT.md`). Affected until the validation is run again: the
-  numbers of DE-MCMC runs that converged, and after how many steps (V4, V15,
-  V15 supplement, V18, V20; `docs/PUBLISHED_RESULTS.md`), and the jackknife
-  intervals of runs that skip the first year (V11, V14, V15). With
-  `skip_first_year` alone the jackknife standard errors grow by about 1% for
-  8 years.
+- **Validation re-run after these two changes** (commit 156559e,
+  `validation/REPORT.md`). Every check gives the same result as the run at
+  commit 0f7b994, and the same summary except for V2 D (below). Every
+  DE-MCMC result is identical to the earlier run's: in each converged run
+  (632 kept), split-R̂ fell below 1.01 only when the post-burn-in steps were
+  already at least 76 autocorrelation times, so the stricter step rule
+  stopped no chain later, and every run that did not converge failed on
+  split-R̂. The jackknife intervals that hold out only some years widen by
+  up to 6% (V15) and 2% (V2 F); none moves a value from inside to outside.
+  V2 D, the original program's clock-seeded PSO, reproduced the published
+  parameters in all three runs in 7 of 15 cases (8 before).
 
 ### Fixed
 - **Scores of earlier runs are no longer reported as this run's.** `run()`

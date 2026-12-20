@@ -81,7 +81,7 @@ intervals for 76 of 81 values.
    its example, and seeds its random numbers from the clock, so each run
    differs. Run three times exactly as distributed, it returned the published
    parameters every time in only 6 to 10 of the 15 cases, depending on the
-   validation run (6 in the latest). The published parameters of
+   validation run (7 in the latest). The published parameters of
    the other cases cannot be reproduced exactly by anyone, including with the
    original program.
 2. *In four cases the published parameters are not the best fit.* For versions
