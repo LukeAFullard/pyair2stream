@@ -178,9 +178,12 @@ Answer: as in the Discussion prompt.
 
 ## Still to do before submission
 
-- Check every `\fact{}` in `main.tex` (74) against `validation/REPORT.md` and
-  the reports, then remove the markers. The run at 156559e gives the same
-  summaries as the one the facts were written from, apart from V2 D.
+- The 82 values marked `\fact{}` in `main.tex` were checked on 2026-12-20
+  against the validation run at 156559e, the example READMEs and the test
+  count; one was corrected (the abstract's 87–90% coverage on held-out data,
+  which had no source, is now 85–91%: V5, V18, V19 and V20 without margins).
+  Check them again if the code changes before submission, then remove the
+  markers.
 - Turn the 58 `\prompt{}` blocks into text.
 - Mint the Zenodo DOI and replace `zenodo.XXXXXXX` in `main.tex` and the TODO
   in `CITATION.cff`; add the author affiliation.
