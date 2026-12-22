@@ -1,6 +1,7 @@
 import unittest
 import os
 import shutil
+import tempfile
 import numpy as np
 import pandas as pd
 
@@ -29,7 +30,7 @@ class TestPostProcessing(unittest.TestCase):
         self.data.runmode = 'PSO'
         self.data.station = 'test_station'
         self.data.series = 'test_series'
-        self.data.folder = 'test_pp_output'
+        self.data.folder = tempfile.mkdtemp(prefix='test_pp_output')   # one per test: they may run in parallel
         os.makedirs(self.data.folder, exist_ok=True)
 
         self.data.Qmedia = np.float64(10.0)
