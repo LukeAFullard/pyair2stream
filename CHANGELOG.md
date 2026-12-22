@@ -27,6 +27,12 @@ The full reasoning behind older entries is in the git history of this file.
   for the error model, and answers to likely criticisms, for reviewers and
   statisticians.
 
+- **A range for the mean of a season or a year:** `scenario.season_means` and
+  `scenario.correct_mean`, and the cross-validation files `cv_long_means*.csv`. Such ranges
+  were too narrow when taken from the simulations, because whole years run warmer or colder
+  than the error model allows. `scenario.aggregate` now says so for means over more than
+  about a month.
+
 ### Changed
 
 - **Documentation rewritten for scientists who are not statisticians.** Each document

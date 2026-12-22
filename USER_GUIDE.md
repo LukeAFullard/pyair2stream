@@ -904,6 +904,28 @@ measured value in 73–92% of years without it and 85–94% with it
 
 [Example 03](examples/03_compliance/README.md) does this from start to finish.
 
+### The mean of a season or a year
+
+Some whole years run warmer or colder than the model, by more than its simulations
+allow for. A range for a summer mean or a yearly mean taken straight from the
+simulations is therefore **too narrow**. In British Columbia, 43 of 160 hidden years were
+off by more than twice what the simulations allow, where about 8 would be expected
+([V18](validation/REPORT.md#v18)). Take the range from the hidden years of a [cross-validation](#13-cross-validation) instead, run
+with the `season_months` of your question:
+
+```python
+summer = scenario.season_means(ens, dates, months=[6, 7, 8, 9])   # {year: its mean in every series}; no months: whole years
+
+check = pd.read_csv("output/check/cv_long_means.csv")
+dev = check[check.period == "season mean"].deviation              # or "yearly mean"
+summer_2010 = scenario.correct_mean(summer[2010], dev, seed=1, lower=0.0)      # lower: your Tice_cover
+scenario.central_range(summer_2010, 90)                           # the 90% range
+```
+
+It needs at least 3 hidden years and preferably 5 or more; with few years the range is
+wide. Use it for any mean over more than about a month. It is not needed for the
+difference between two paired scenarios.
+
 ### Widen a band that is too narrow (optional)
 
 If cross-validation shows that your site's bands contain fewer measurements than
@@ -1006,6 +1028,8 @@ the file covers only in part is used for fitting but not as a test.
 | `cv_interval_coverage.csv`, `.png` | the share of hidden days and 7-day means (in the figure, also 30-day means) inside the 50%, 80%, 90% and 95% ranges. Check the level you intend to report. |
 | `cv_yearly_statistics_summary.csv` | whether the ranges for yearly peaks and counts held, and the model's average error in each (`mean_deviation`) |
 | `cv_yearly_statistics.csv` | the same, year by year; used to correct yearly statistics (§12) |
+| `cv_long_means_summary.csv` | whether the ranges for each season's and each year's mean held, as simulated and corrected (`share_inside`, `share_inside_corrected`) |
+| `cv_long_means.csv` | the same, year by year; used for the range of a season's or a year's mean (§12) |
 | `cv_conformal_margins.csv` | the margins for widening a band (§12) |
 | `cv_results.csv` | the scores and parameters for each hidden year, then their mean and spread, the scores over all hidden days (`pooled`), and parameter intervals (below) |
 | `cv_parameters_by_fold.png` | how much each parameter moves when a year is left out |

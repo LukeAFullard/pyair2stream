@@ -12,8 +12,9 @@ statistical choices in [ERROR_MODEL.md](ERROR_MODEL.md).
 
 **Three rules cover most of what follows:**
 
-> 1. Compute weekly, seasonal or yearly quantities **in each simulation**, never
->    from the daily band.
+> 1. Compute weekly means, yearly peaks and counts **in each simulation**, never
+>    from the daily band. For the mean of a whole season or year, take the range from
+>    the hidden years ([section 7](#7-weekly-means-yearly-peaks-days-above-a-limit)).
 > 2. **Test** your ranges on years the model was not fitted to.
 > 3. **Correct** yearly statistics, such as the summer peak, for the model's
 >    average error in them.
@@ -47,6 +48,7 @@ The examples below use the Mentue, a small Swiss river, unless they say otherwis
 |---|---|---|
 | How far could a daily prediction be from the truth? | a daily 90% range | [6](#6-daily-ranges) |
 | What range for a weekly mean, a yearly peak or a number of warm days? | the same quantity computed in 1,000 simulations | [7](#7-weekly-means-yearly-peaks-days-above-a-limit) |
+| What range for the mean of a summer or a year? | the model's errors in hidden years | [7](#7-weekly-means-yearly-peaks-days-above-a-limit) |
 | How likely is it that a limit was exceeded? | the share of simulations above it, corrected | [7](#7-weekly-means-yearly-peaks-days-above-a-limit), [9](#9-correcting-yearly-statistics) |
 | What difference would less flow, or warmer air, make? | two paired simulations | [10](#10-comparing-two-scenarios) |
 | Can I trust these ranges at my river? | cross-validation | [8](#8-testing-on-hidden-years-cross-validation) |
@@ -230,6 +232,18 @@ probability is 0.35. Two things to remember:
   tell, and that is a legitimate finding.
 - **It has a small sampling error** of about ±0.03 with 1,000 simulations. If the
   answer is close to a threshold that matters, use more (`n_samples`).
+
+**The mean of a whole season or year needs one more step.** Whole years can run warmer or
+colder than the model, for reasons it does not see. The simulations hardly allow for this,
+because their errors fade within weeks. Ranges for a mean over more than about a month are
+therefore too narrow if you take them from the simulations. Use what the hidden years show
+instead: how far off the model's summer (or yearly) means were in years it was not fitted
+to. `scenario.correct_mean` turns those errors into a range for a new year.
+
+In British Columbia, 43 of 160 hidden years were off by more than twice what the
+simulations allow, where about 8 would be expected
+([V18](../validation/REPORT.md#v18)). A test of the new range on 56 rivers (V21) is under
+way.
 
 The [User Guide](../USER_GUIDE.md#weekly-means-yearly-peaks-and-counts-of-days)
 has the code. If your standard defines its statistic differently, for example with
@@ -419,6 +433,7 @@ simulations.
 | Mistake | Instead |
 |---|---|
 | Reading a weekly mean, yearly peak or day count off the daily band | Compute it in each simulation ([section 7](#7-weekly-means-yearly-peaks-days-above-a-limit)) |
+| Taking the range of a summer or yearly mean from the simulations | Take it from the hidden years ([section 7](#7-weekly-means-yearly-peaks-days-above-a-limit)) |
 | Quoting the coverage in the calibration years as evidence | Quote the coverage in hidden or later years ([section 6](#6-daily-ranges)) |
 | Reporting an uncorrected probability for a yearly peak | Test and correct it ([section 9](#9-correcting-yearly-statistics)) |
 | Correcting only when the bias looks large | Always correct yearly statistics |

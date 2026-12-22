@@ -69,6 +69,7 @@ A run has two stages, and optionally a third:
 | Cross-validated coverage | Did intervals hold in those years? | the same | `cv_interval_coverage.*` | §11 |
 | Check of yearly statistics | Did ranges of yearly peaks and counts hold? Is the model biased in them? | the same | `cv_yearly_statistics*.csv` | §11 |
 | Correction of yearly statistics | What is the statistic once that bias is removed? | `scenario.correct_statistic` | your script | §13 |
+| Range of a season's or a year's mean | What range does such a mean have, given how far off whole years are? | cross-validation, then `scenario.correct_mean` | `cv_long_means*.csv` | §13 |
 | Conformal margins | How much wider must intervals be to hold at this site? | cross-validation, then `forward_options.conformal_margins` | `cv_conformal_margins.csv` | §13 |
 | Jackknife parameter intervals | A second estimate of parameter uncertainty | cross-validation | `jackknife_*` rows of `cv_results.csv` | §11 |
 
@@ -415,7 +416,13 @@ With `cross_validation.enabled: true` and `run_mode` `DE`, `PSO` or `LATHYP`:
 6. **Coverage** (`cv_interval_coverage.csv`): the share of held-out days, and of 7-day
    moving means, inside the central 50%, 80%, 90% and 95% ranges and at
    `prediction_interval`.
-7. **Conformal margins** (`cv_conformal_margins.csv`): see
+7. **Season and yearly means** (`cv_long_means*.csv`). The same simulations and
+   measurements give the mean of each held-out season (`season_months`) and year, over the
+   measured days, if at least 80% of its days were measured. The files give the range of
+   the simulations, the deviation (measured minus median), and the range that
+   [`correct_mean`](#the-mean-of-a-season-or-a-year) gives from the other folds'
+   deviations, with the share of years inside each.
+8. **Conformal margins** (`cv_conformal_margins.csv`): see
    [§13](#widening-intervals-conformal-margins). `cv_interval_coverage.*` also draws the
    coverage with and without them. It shows no band for chance, because the days of a
    year are not independent.
@@ -665,6 +672,38 @@ after it, within what chance allows (V11). Used as recommended on later years, c
 −0.03–0.42 to 0.11–0.51 (V9 B and C). The highest daily mean remained the hardest to
 predict. On the Rhône, version 5 predicts almost the same peak every year; the
 correction removes its bias, but not its inability to follow the years.
+
+### The mean of a season or a year
+
+The error model's correlation dies out within weeks, but real errors also shift from one
+year to the next. The mean of a long period therefore varies more than the simulations
+allow (V18 and V20, part C), and its range must not be taken from them. For the mean of a
+season or a year:
+
+1. `scenario.season_means` gives the mean of each year's season (`months`) or whole year in
+   every simulation.
+2. Run a cross-validation with the same `season_months`. `cv_long_means.csv` holds the
+   deviations d₁ … dₙ of the held-out years (measured mean minus the simulations' median).
+3. `scenario.held_out_range` gives the central L% range
+
+       m + d̄ ± t(L, n − 1) · s_d · √(1 + 1/n)
+
+   where m is the median of the simulations for the year predicted, d̄ and s_d are the mean
+   and standard deviation of the deviations, and t is the Student t quantile with n − 1
+   degrees of freedom. `scenario.correct_mean` draws values from the same distribution, for
+   probabilities of exceeding a limit. At least 3 held-out years are needed.
+
+This is the textbook prediction interval for one more value of a normal sample. If the
+deviations are normal and years are exchangeable, it holds exactly as often as stated for
+any n, which a conformal margin cannot do with one value per year. The simulations'
+spread is not used: the held-out errors already contain the model's errors, the
+year-to-year shifts and the uncertainty of the parameters. It does not allow for more
+uncertain parameters under conditions unlike those of calibration.
+
+*Evidence.* The mean error of a held-out year was more than two standard deviations of the
+error model in 43 of 160 years in British Columbia (V18) and 31 of 260 in the
+north-eastern United States (V20), where about 5% would be expected. The corrected range is
+tested by check V21 (`validation/v21_long_means.py`), whose result is not yet available.
 
 ### Widening intervals: conformal margins
 
