@@ -157,6 +157,22 @@ corrected counts below zero are set to zero.
 
 ## Use beyond the calibration data
 
+**14b. "Did you select the methods on the rivers you validate them on?"**
+Evidence: partly. V21 suggested a new range for counts of warm days on 56 rivers. Tested
+with criteria committed in advance on 77 Swiss rivers not used before for this
+(`validation/reports/CAMELS_CH_DAY_COUNTS.md`), it failed and was dropped. The same rivers
+confirm the corrected yearly peaks (88–91%) in held-out and later years.
+Answer: report the failed test. The corrections contain no constants fitted to our rivers;
+each user's own held-out years supply them.
+
+**14c. "How long does a calibration stay valid?"**
+Evidence: `validation/reports/CAMELS_CH_LATER_YEARS.md` (exploratory). Corrected 90% ranges of
+season means held in 88–89% of the first five later years and 71–80% after them, counts of
+warm days in 82–83% and 62–63%; 92% of rivers were warmer than predicted.
+Answer: state it as a main limitation, next to V10, and do not present long-range climate
+runs as forecasts with calibrated ranges. V20 and V21 have only a few later years per river,
+so their later-year results do not contradict this.
+
 **15. "Can the model be used for climate-change scenarios?"**
 Evidence: V10 fails: calibrated on the coolest or highest-flow third of the
 years, the model predicted the warmest and lowest-flow years better than both

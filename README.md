@@ -146,6 +146,10 @@ British Columbia and the north-eastern United States.
 - It can be systematically too warm or too cool on the hottest days of the year. The
   package measures this and corrects for it ([example
   03](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/03_compliance/README.md)).
+- A calibration ages. On 77 Swiss rivers, 90% ranges for the season's mean and the number
+  of warm days held in 82–89% of years up to 5 years after calibration, and in 62–80%
+  after that: the rivers warmed more than the model predicted. [Recalibrate with recent
+  years](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/reports/CAMELS_CH_LATER_YEARS.md).
 - Errors are largest just below large lakes, which the model does not represent.
 - Results vary between rivers, so check the model at your own site.
 

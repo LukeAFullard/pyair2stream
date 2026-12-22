@@ -43,6 +43,9 @@ Other limits seen in the checks:
   (V4).
 - Errors are largest just below large lakes, which the model does not represent
   ([CAMELS-CH](reports/CAMELS_CH.md)).
+- A calibration ages. On 77 Swiss rivers, ranges for season means, yearly means and counts
+  of warm days held clearly less often from about 6 years after the calibration
+  ([report](reports/CAMELS_CH_LATER_YEARS.md)). Calibrate with recent years.
 - The checks cannot show that the model suits *your* river. Calibrate on some years and
   test on others, as the [examples](../examples/README.md) do.
 
@@ -138,6 +141,19 @@ median error in held-out years was 0.87 °C, and 90% ranges held on 87.5% of day
 criteria were fixed in advance, so this is not one of the 21 checks. See
 [reports/CAMELS_CH.md](reports/CAMELS_CH.md).
 
+### 77 Swiss rivers: counts of warm days, and later years
+
+A test outside the suite, with criteria fixed in advance, on rivers that played no part in
+developing the methods. It asked whether counts of warm days should take their spread from
+the held-out years, as season means do, an idea that V21 had suggested. **It failed, and the
+idea was dropped.** In later years its 90% ranges held in 75% of cases, and those of the
+present correction in 76%. Ranges of yearly peaks held in 88–91%, in held-out and later years
+alike. See [reports/CAMELS_CH_DAY_COUNTS.md](reports/CAMELS_CH_DAY_COUNTS.md).
+
+The reason for the poor later years was looked for afterwards: the rivers warmed more than
+the model predicted, and the ranges held less often the more years had passed since the
+calibration. See [reports/CAMELS_CH_LATER_YEARS.md](reports/CAMELS_CH_LATER_YEARS.md).
+
 ## All 21 checks
 
 | Check | Question | Result |
@@ -215,6 +231,10 @@ the clock. A rerun of the full suite reproduced every other table exactly.
   validation/camels_ch_regional.py <the notebook's results folder>`, seconds; the
   notebook itself takes about 3 hours on 4 cores). It writes `reports/CAMELS_CH.md`,
   `results/CAMELS_CH_*.csv` and `figures/CAMELS_CH_regional.png`.
+- `camels_ch_day_counts.py` tests ranges for counts of warm days on 77 rivers of the same
+  data (`python validation/camels_ch_day_counts.py <folder for the downloads>`; downloads
+  430 MB, then about 15 minutes on 4 cores). `camels_ch_later_years.py` then groups its
+  later years by the time since calibration (seconds).
 
 ## Data
 

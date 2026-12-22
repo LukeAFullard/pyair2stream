@@ -34,6 +34,10 @@ The full reasoning behind older entries is in the git history of this file.
   about a month. **Validation V21** tests it: such 90% ranges held in 90% of held-out
   years (74–79% as simulated), and in 96% of later years. That is just above the accepted
   95%, so V21 is reported as failed: the ranges are slightly too wide.
+- **A test on 77 Swiss rivers (CAMELS-CH) new to the methods,** outside the suite. A
+  different range for counts of warm days failed its criteria and was not adopted. The test
+  also showed that ranges hold less often from about 6 years after the calibration, because
+  the rivers warmed more than predicted; the User Guide now advises on this.
 
 ### Changed
 

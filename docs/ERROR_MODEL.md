@@ -437,6 +437,15 @@ held in 90% of held-out years. In later years they held in 96%, above V21's uppe
 95%, so they err on the wide side. The approach was chosen knowing V18's yearly errors in
 British Columbia; its criteria were committed before V21 was run.
 
+**"Later years are not exchangeable with the calibration years."** True for some rivers. On
+77 Swiss rivers that played no part in the development, all corrections based on held-out
+years held close to their stated level in held-out years, but those of season means, yearly
+means and counts of warm days held less often the longer ago the calibration was. The
+measured temperatures were above the predicted ones on 92% of these rivers. No correction
+estimated within the calibration years can see such a drift. We therefore advise recent
+calibration years and a test on the latest ones
+([report](../validation/reports/CAMELS_CH_LATER_YEARS.md); exploratory).
+
 **"A block bootstrap would need no error model."** It needs a block length, which is the
 same kind of choice (Künsch, 1989). Long blocks leave few independent blocks in a few
 years of data, and resampling cannot produce errors larger than those already seen. It

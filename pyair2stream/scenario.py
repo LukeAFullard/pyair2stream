@@ -376,8 +376,7 @@ def inside_range(pit_value, level: float):
     return np.abs(np.asarray(pit_value, dtype=np.float64) - 0.5) <= level / 200.0
 
 
-def correct_statistic(values: np.ndarray, deviations, seed=None, lower=None, upper=None,
-                      spread: str = "simulated") -> np.ndarray:
+def correct_statistic(values: np.ndarray, deviations, seed=None, lower=None, upper=None) -> np.ndarray:
     """
     Correct the simulated values of a yearly statistic for the model's typical error
     in that statistic, measured by cross-validation (docs/METHODS.md §13).
@@ -401,10 +400,6 @@ def correct_statistic(values: np.ndarray, deviations, seed=None, lower=None, upp
         Limits the statistic cannot pass: corrected values beyond them are set to them. For a
         number of days above a threshold give `lower=0` (a warning says so if it was left out),
         and `upper` the days of the year or season if the counts come near it.
-    spread : "simulated" (default) or "held-out"
-        "simulated" keeps the spread of the simulated values around the shift. "held-out"
-        keeps only their median and takes the spread from the held-out years' deviations too,
-        as `correct_mean` does (`values` is then one year's, one value per simulation).
 
     Returns
     -------
@@ -417,15 +412,10 @@ def correct_statistic(values: np.ndarray, deviations, seed=None, lower=None, upp
     n = len(d)
     if n < 3:
         raise ValueError(f"correct_statistic needs the deviations of at least 3 held-out years, got {n}.")
-    if spread not in ("simulated", "held-out"):
-        raise ValueError(f"spread must be 'simulated' or 'held-out', got {spread!r}")
     values = np.asarray(values, dtype=np.float64)
-    if spread == "held-out":
-        out = _held_out_draws(values, d, seed, "correct_statistic")
-    else:
-        se = float(np.std(d, ddof=1) / np.sqrt(n))
-        rng = np.random.default_rng(seed)
-        out = values + float(np.mean(d)) + se * rng.standard_t(n - 1, size=values.shape)
+    se = float(np.std(d, ddof=1) / np.sqrt(n))
+    rng = np.random.default_rng(seed)
+    out = values + float(np.mean(d)) + se * rng.standard_t(n - 1, size=values.shape)
     if lower is None:
         v = values[np.isfinite(values)]
         if v.size and np.all((v >= 0) & (v == np.round(v))) and np.any(out[np.isfinite(values)] < 0):
@@ -523,15 +513,6 @@ def _deviation_summary(deviations, name: str):
     return float(d.mean()), float(d.std(ddof=1)), len(d)
 
 
-def _held_out_draws(values: np.ndarray, deviations, seed, name: str) -> np.ndarray:
-    """As many draws as `values` from the distribution of `held_out_range`, centred on their median."""
-    if values.ndim != 1:
-        raise ValueError(f"{name} needs the values of one year (one per simulation), got shape {values.shape}")
-    mean, sd, n = _deviation_summary(deviations, name)
-    rng = np.random.default_rng(seed)
-    return np.nanmedian(values) + mean + sd * np.sqrt(1.0 + 1.0 / n) * rng.standard_t(n - 1, size=values.shape)
-
-
 def correct_mean(values: np.ndarray, deviations, seed=None, lower=None) -> np.ndarray:
     """
     Simulated values of a season's or a whole year's mean with the bias and the spread that
@@ -559,7 +540,12 @@ def correct_mean(values: np.ndarray, deviations, seed=None, lower=None) -> np.nd
     ndarray, same shape as `values`. Not for the difference of two paired scenarios, in which
     the model's error cancels.
     """
-    out = _held_out_draws(np.asarray(values, dtype=np.float64), deviations, seed, "correct_mean")
+    values = np.asarray(values, dtype=np.float64)
+    if values.ndim != 1:
+        raise ValueError(f"correct_mean needs the values of one year (one per simulation), got shape {values.shape}")
+    mean, sd, n = _deviation_summary(deviations, "correct_mean")
+    rng = np.random.default_rng(seed)
+    out = np.nanmedian(values) + mean + sd * np.sqrt(1.0 + 1.0 / n) * rng.standard_t(n - 1, size=values.shape)
     return out if lower is None else np.maximum(out, lower)
 
 

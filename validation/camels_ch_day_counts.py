@@ -25,6 +25,8 @@ Fixed in this file, and committed, before any result for the other rivers was se
 
 Everything else is reported, not judged: yearly peaks, and V21's season and yearly means, for which these rivers are
 new too. Not part of the validation suite, because it downloads 430 MB (CC BY 4.0) from Zenodo.
+After this test the option spread="held-out" was removed from scenario.correct_statistic (it is in the git history); its
+range is scenario.held_out_range.
 Writes reports/CAMELS_CH_DAY_COUNTS.md and results/CAMELS_CH_DAY_COUNTS_*.csv.
 """
 

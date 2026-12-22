@@ -67,19 +67,6 @@ def test_held_out_range_and_correct_mean_are_the_same_distribution():
         scenario.correct_mean(np.ones((5, 3)), d)
 
 
-def test_correct_statistic_with_the_spread_of_the_held_out_years():
-    counts = np.random.default_rng(0).poisson(20, 50_000).astype(float)
-    d = [4.0, -6.0, 1.0, 9.0, -3.0]
-    out = scenario.correct_statistic(counts, d, seed=2, lower=0, spread="held-out")
-    np.testing.assert_array_equal(out, scenario.correct_mean(counts, d, seed=2, lower=0))
-    assert np.percentile(out, [5, 95]) == pytest.approx(scenario.held_out_range(20.0, d, 90), abs=0.5)
-    # The default is unchanged: the simulations' own spread.
-    np.testing.assert_array_equal(scenario.correct_statistic(counts, d, seed=2, lower=0),
-                                  scenario.correct_statistic(counts, d, seed=2, lower=0, spread="simulated"))
-    with pytest.raises(ValueError, match="spread must be"):
-        scenario.correct_statistic(counts, d, spread="measured")
-
-
 @pytest.mark.parametrize("n", [3, 5, 10])
 def test_the_range_holds_as_often_as_stated_for_any_number_of_years(n):
     d = np.random.default_rng(n).normal(0.3, 0.5, (20_000, n + 1))

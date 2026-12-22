@@ -249,8 +249,10 @@ to. `scenario.correct_mean` turns those errors into a range for a new year.
 warmest months.*
 
 The range from the hidden years is wider, typically 1.4 °C instead of 0.8 °C for a yearly
-mean, and in later years it was even a little wider than needed. It assumes that new years
-are off by about as much as the hidden ones were.
+mean. It assumes that new years are off by about as much as the hidden ones were. That
+holds only for so long: on 77 other Swiss rivers, such ranges held in 89–90% of hidden
+years but 84–85% of later ones, and less often the more years had passed since the
+calibration ([report](../validation/reports/CAMELS_CH_LATER_YEARS.md)).
 
 The [User Guide](../USER_GUIDE.md#weekly-means-yearly-peaks-and-counts-of-days)
 has the code. If your standard defines its statistic differently, for example with
@@ -288,8 +290,11 @@ test says little.
 
 **Limits.** Cross-validation uses measured air temperature and flow. Predictions
 from climate projections or another station's data carry those errors as well. It
-also uses later years to predict earlier ones, so for predictions of the future,
-test the model on your most recent years too.
+also uses later years to predict earlier ones, so it cannot show that a river is slowly
+drifting away from the model. On 77 Swiss rivers the number of warm days was on average 4
+higher than predicted in hidden years, but 14 higher in later years. For predictions of the
+future, test the model on your most recent years too, and recalibrate as new years arrive
+([User Guide](../USER_GUIDE.md#predict-only-a-few-years-beyond-the-calibration)).
 
 ## 9. Correcting yearly statistics
 
@@ -324,8 +329,11 @@ was 19.8 °C.
 ranges for yearly statistics contained the measured value in 73–92% of years, and
 corrected ones in 85–94% (V11). It worked less well in British Columbia, where
 corrected 90% ranges contained the highest daily mean in 81% of years and the
-number of warm days in 76% (V18). The highest single day of the year is the hardest
-quantity to predict: treat it with the most caution.
+number of warm days in 76% (V18). On 77 more Swiss rivers they contained the yearly peaks
+in 88–91% of years, hidden or later, but the number of warm days in only 85% of hidden and
+76% of later years ([report](../validation/reports/CAMELS_CH_DAY_COUNTS.md)). Treat counts
+of warm days with the most caution: near the threshold, a few tenths of a degree change the
+count by many days.
 
 **Always apply the correction to yearly statistics**, not only when the bias looks
 large. Deciding after seeing the result would let the result choose the method. Use

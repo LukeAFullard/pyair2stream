@@ -926,6 +926,28 @@ It needs at least 3 hidden years and preferably 5 or more; with few years the ra
 wide. Use it for any mean over more than about a month. It is not needed for the
 difference between two paired scenarios.
 
+### Predict only a few years beyond the calibration
+
+A river can warm more than its air temperature and flow explain, and the calibration does
+not know this. On 77 Swiss rivers, later years were warmer than predicted on 92% of them,
+and corrected 90% ranges held less often the more years had passed:
+
+| Years since the calibration years | Mean of the season | Mean of the year | Days above a threshold |
+|---|---|---|---|
+| 1–5 | 88–89% | 86–89% | 82–83% |
+| 6 or more | 71–80% | 76–83% | 62–63% |
+
+Cross-validation cannot show this, because it hides years between those it is fitted to.
+So:
+
+- calibrate with the most recent years you have, and again when new ones arrive;
+- before you predict the future, calibrate without your last few years, predict them, and
+  see whether the measurements are mostly above the prediction;
+- treat scenarios for a distant, warmer climate as a comparison between scenarios, not as
+  a forecast with a dependable range.
+
+This was found after the fact ([report](validation/reports/CAMELS_CH_LATER_YEARS.md)).
+
 ### Widen a band that is too narrow (optional)
 
 If cross-validation shows that your site's bands contain fewer measurements than

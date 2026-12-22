@@ -673,6 +673,13 @@ after it, within what chance allows (V11). Used as recommended on later years, c
 predict. On the Rhône, version 5 predicts almost the same peak every year; the
 correction removes its bias, but not its inability to follow the years.
 
+On 77 further Swiss rivers (CAMELS-CH), corrected 90% ranges held for the yearly peaks in
+88–91% of held-out and later years. For days above the threshold they held in 85% of
+held-out and 76% of later years. Taking the spread of these counts from the held-out years,
+as for season means below, was tested there with criteria fixed in advance and rejected: it
+held in 90% and 75%, and its interval score in held-out years was slightly worse
+([report](../validation/reports/CAMELS_CH_DAY_COUNTS.md)).
+
 ### The mean of a season or a year
 
 The error model's correlation dies out within weeks, but real errors also shift from one
@@ -714,6 +721,13 @@ V21 misses its criterion (85–95%) by less than one point: in later years the c
 ranges were slightly too wide (95.7% and 95.5%). The method was not adjusted afterwards.
 The corrected ranges are 1.6–1.8 times as wide as those of the simulations. The figures as
 simulated leave out parameter uncertainty, which would raise them slightly.
+
+On 77 further Swiss rivers (CAMELS-CH), reported but not judged, the corrected 90% ranges
+held in 89% (season) and 90% (year) of held-out years, but in 84% and 85% of later years.
+Years are then not exchangeable: these rivers warmed more than the model predicts from air
+temperature and flow, and coverage fell with the time since calibration (season: 88–89% of
+the first five years, 71–80% after them;
+[report](../validation/reports/CAMELS_CH_LATER_YEARS.md)).
 
 ### Widening intervals: conformal margins
 
