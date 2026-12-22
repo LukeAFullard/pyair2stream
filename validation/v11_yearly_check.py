@@ -45,6 +45,7 @@ def _job(args):
     yearly statistics, and the nested correction of every held-out year."""
     st, version, quick = args
     from pyair2stream import scenario
+    from pyair2stream.scenario import YEARLY_STATISTICS as STATS
     from pyair2stream.cross_validation import check_yearly_statistics, check_interval_coverage, cross_validate
     csv = _full_record(st)
     q = pd.read_csv(csv).Discharge
@@ -66,7 +67,8 @@ def _job(args):
     rows = []
     for r in per_year.itertuples():
         others = per_year[(per_year.statistic == r.statistic) & (per_year.year != r.year)].deviation
-        corrected = scenario.correct_statistic(sims[(r.year, r.statistic)], others, seed=int(r.year))
+        corrected = scenario.correct_statistic(sims[(r.year, r.statistic)], others, seed=int(r.year),
+                                               lower=0 if r.statistic == STATS[2] else None)
         rows.append({"river": RIVERS[st], "version": version, "year": r.year, "statistic": r.statistic,
                      "measured": r.measured, "median": r.median, "deviation": r.deviation, "pit": r.pit,
                      "pit_corrected": scenario.pit(corrected, r.measured, rng),

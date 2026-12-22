@@ -13,7 +13,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
-from .config import CommonData, ACTIVE_PARAMS
+from .config import CommonData, ACTIVE_PARAMS, PHASE_PARAM, unwrap_phase
 
 
 def select_dotty_data(df_0: pd.DataFrame) -> tuple:
@@ -170,13 +170,33 @@ def write_bias_by_month(dates, obs, sim, folder: str, name: str, title: str) -> 
     return table
 
 
-def parameter_summary(chain_df: pd.DataFrame, level: float = 90.0) -> pd.DataFrame:
+def _on_one_side_of_new_year(chain_df: pd.DataFrame) -> pd.DataFrame:
+    """The chain with a7, a time of year, as `config.unwrap_phase` gives it."""
+    name = f"par_{PHASE_PARAM + 1}"
+    return chain_df.assign(**{name: unwrap_phase(chain_df[name])}) if name in chain_df else chain_df
+
+
+def parameter_summary(chain_df: pd.DataFrame, level: float = 90.0, parmin=None, parmax=None) -> pd.DataFrame:
     """
     Posterior mean, SD and central `level`% credible interval of each parameter in a
     DE-MCMC chain (`uncertainty_options.parameter_interval`). 'Significantly_Diff_From_Zero'
     is True when zero lies outside the central 95% credible interval of the chain, whatever
     `level` is: the Bayesian counterpart of a 5%-level test, not a p-value.
+
+    It is None (blank in the file) where the comparison cannot come out both ways or means
+    nothing: a7 (a time of year), and, given the calibration's bounds `parmin` and `parmax`
+    (a1..a8), a parameter that was fixed or whose range does not extend to both sides of zero.
+    With the usual range of a5 and a6, which starts at 0, every sample is positive and zero
+    would always lie outside the interval, whatever the data say.
     """
+    chain_df = _on_one_side_of_new_year(chain_df)
+
+    def can_be_tested(col):
+        if not col.startswith("par_"):
+            return True
+        j = int(col[4:]) - 1
+        return j != PHASE_PARAM and (parmin is None or parmax is None or parmin[j] < 0 < parmax[j])
+
     rows = []
     for col in chain_df.columns:
         ci_lower, ci_upper = chain_df[col].quantile([0.5 - level / 200, 0.5 + level / 200])
@@ -187,7 +207,7 @@ def parameter_summary(chain_df: pd.DataFrame, level: float = 90.0) -> pd.DataFra
             'StdDev': chain_df[col].std(),
             f'{level:g}%_CI_Lower': ci_lower,
             f'{level:g}%_CI_Upper': ci_upper,
-            'Significantly_Diff_From_Zero': not (lo95 <= 0 <= hi95),
+            'Significantly_Diff_From_Zero': (not (lo95 <= 0 <= hi95)) if can_be_tested(col) else None,
         })
     return pd.DataFrame(rows)
 
@@ -372,13 +392,13 @@ def _post_process(data: CommonData, toll: float = None):
         chain_df = pd.read_csv(chain_filename)
 
         level = float((data.uncertainty_options or {}).get('parameter_interval', 90.0))
-        stats_df = parameter_summary(chain_df, level)
+        stats_df = parameter_summary(chain_df, level, data.parmin, data.parmax)
         sig_file = os.path.join(data.folder, f"parameter_significance_{data.runmode}_{data.station}.csv")
         stats_df.to_csv(sig_file, index=False)
         print(f"Saved parameter significance report to {sig_file}")
 
         # Parameter Correlation Matrix
-        corr_matrix = chain_df.corr()
+        corr_matrix = _on_one_side_of_new_year(chain_df).corr()
 
         fig, ax = plt.subplots(figsize=(8, 6))
         cax = ax.matshow(corr_matrix, cmap='coolwarm', vmin=-1, vmax=1)

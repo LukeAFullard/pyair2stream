@@ -73,6 +73,63 @@ jobs:
       - name: Run test suite (including Fortran golden tests) against the locked environment
         run: poetry run pytest tests/ -v
 
+  # The oldest version of each dependency that pyproject.toml accepts, on the oldest Python.
+  # The jobs above install current versions, so a minimum that no longer works shows up only here.
+  test-oldest-dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Install gfortran
+        run: sudo apt-get update && sudo apt-get install -y gfortran
+
+      - name: Install the oldest accepted dependencies
+        # Numba of that age imports pkg_resources, which newer setuptools no longer has.
+        run: |
+          pip install uv
+          uv venv .oldest
+          uv pip install -p .oldest --resolution lowest-direct --only-binary :all: -r pyproject.toml
+          uv pip install -p .oldest "setuptools<70" pytest
+          uv pip install -p .oldest --no-deps -e .
+          uv pip list -p .oldest
+
+      - name: Run test suite (including Fortran golden tests)
+        run: .oldest/bin/python -m pytest tests/ -v
+
+  # What a user gets from PyPI: the built wheel, in an environment without the repository's extras.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build and check the metadata
+        run: |
+          pip install build twine
+          python -m build
+          twine check --strict dist/*
+          unzip -p dist/*.whl '*/METADATA' > METADATA.txt
+          grep -x "License-Expression: CC-BY-SA-3.0" METADATA.txt
+          if grep "Classifier: License" METADATA.txt; then exit 1; fi
+
+      - name: Install the wheel and run the quickstart
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          cp -r examples data /tmp/
+          cd /tmp && /tmp/clean/bin/pyair2stream --config examples/01_quickstart/config.yaml
+
   # `model_numba.py`'s integrator/objective kernels are @njit-decorated. Under
   # coverage.py's normal trace hook, Numba-JIT-compiled code runs as compiled
   # machine code and is invisible to it -- reported as ~6% covered even though
@@ -118,7 +175,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install package
-        run: pip install -e .
+        run: pip install -e ".[examples]"
 
       - name: Run every example
         run: |
@@ -146,7 +203,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y gfortran
 
       - name: Install package
-        run: pip install -e .
+        run: pip install -e ".[examples]"
 
       - name: Run the validation suite (quick)
         run: python validation/run_all.py --quick --workers 2

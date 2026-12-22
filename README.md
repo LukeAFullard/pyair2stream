@@ -1,7 +1,7 @@
 # pyair2stream
 
-[![License: CC BY-SA 3.0](https://img.shields.io/badge/License-CC_BY--SA_3.0-lightgrey.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
+[![License: CC BY-SA 3.0](https://img.shields.io/badge/License-CC_BY--SA_3.0-lightgrey.svg)](https://github.com/LukeAFullard/pyair2stream/blob/main/LICENSE)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://github.com/LukeAFullard/pyair2stream/blob/main/pyproject.toml)
 
 `pyair2stream` predicts the **daily mean water temperature of a river**. It
 needs daily air temperature and, for some model versions, daily river flow
@@ -28,15 +28,23 @@ You can use it to:
 You need Python 3.9 or newer. It is tested on Python 3.9, 3.12 and 3.14.
 
 ```bash
+pip install pyair2stream
+pyair2stream --help        # check that it installed
+```
+
+For the examples and their data, or the latest development version, get the
+repository and install from it:
+
+```bash
 git clone https://github.com/LukeAFullard/pyair2stream.git
 cd pyair2stream
 pip install .
-pyair2stream --help        # check that it installed
 ```
 
 ## Try it
 
-Run this from the repository's top folder:
+The example's settings and data are in the repository, not in the installed
+package. Clone it (see above) and run this from its top folder:
 
 ```bash
 pyair2stream --config examples/01_quickstart/config.yaml
@@ -46,7 +54,7 @@ or, in Python, `pyair2stream.run("examples/01_quickstart/config.yaml")`. It
 takes under a minute. It fits the model to 2002–2009 data from the Mentue, a
 small Swiss river. Then it tests the model on 2010–2012, years the fit did not
 use. The results and plots go to `examples/01_quickstart/output/`. The
-[example's README](examples/01_quickstart/README.md) explains them.
+[example's README](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/01_quickstart/README.md) explains them.
 
 ## Use your own data
 
@@ -75,7 +83,7 @@ The rules:
 
 - Give a row for **every** day. Leave a missing value blank, or write `-999`.
 - `T_air` and `Discharge` must have no gaps, unless you use gap-tolerant mode.
-  [Example 05](examples/05_gaps/README.md) shows when to fill gaps and when to
+  [Example 05](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/05_gaps/README.md) shows when to fill gaps and when to
   use that mode.
 - The file can start on any day. A calibration file must cover at least a
   year (several years are better); validation and scenario files need at least
@@ -83,7 +91,7 @@ The rules:
 - A run checks your files before it calibrates anything. If something is
   wrong, it stops and names the file, the column and the line. To check a file
   yourself first, use `pyair2stream.analyze_timeseries`
-  ([User Guide §5](USER_GUIDE.md#5-preparing-your-own-data)).
+  ([User Guide §5](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#5-preparing-your-own-data)).
 
 Make two files. The model is fitted to the first, the **calibration** file. The
 second, the **validation** file, holds a few other years. The model never sees
@@ -112,7 +120,7 @@ parameter_bounds:          # search ranges for the 8 parameters a1..a8
 
 The bounds above are the original authors' ranges and a good start. Any
 setting you leave out has a safe default. The
-[User Guide](USER_GUIDE.md#6-configuration-reference) lists every setting.
+[User Guide](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#6-configuration-reference) lists every setting.
 
 ### 3. Run it
 
@@ -122,10 +130,10 @@ pyair2stream --config config.yaml
 
 The paths in the settings file are relative to the folder you run this from.
 From Python, `pyair2stream.run("config.yaml")` does the same and returns the
-scores, parameters and warnings ([User Guide §7.2](USER_GUIDE.md#72-from-python)).
+scores, parameters and warnings ([User Guide §7.2](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#72-from-python)).
 For several steps from one settings file (calibrate, check, predict, compare
 scenarios), `pyair2stream.Model` runs each step and passes its files on
-([User Guide §7.3](USER_GUIDE.md#73-several-steps-pyair2streammodel)).
+([User Guide §7.3](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#73-several-steps-pyair2streammodel)).
 
 ### 4. Read the results
 
@@ -151,7 +159,7 @@ How to judge the scores:
 - The validation score is usually a little worse than the calibration score.
   If it is much worse, the model does not predict well.
 
-[User Guide §8](USER_GUIDE.md#8-understanding-the-output-files) explains every
+[User Guide §8](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#8-understanding-the-output-files) explains every
 output file.
 
 ## Which model version?
@@ -167,28 +175,28 @@ output file.
 Start with version 8 if you have good discharge data, or version 5 if not.
 Then try simpler versions. Choose the simplest one that predicts the
 validation years well. If the river's summer temperature depends strongly on
-its flow, use version 7 or 8. [docs/METHODS.md](docs/METHODS.md#5-the-equation-and-model-versions)
+its flow, use version 7 or 8. [docs/METHODS.md](https://github.com/LukeAFullard/pyair2stream/blob/main/docs/METHODS.md#5-the-equation-and-model-versions)
 gives the equation.
 
 ## Going further
 
 Nine worked examples use real data from Swiss rivers. Each has a README that
-explains the steps and the results ([examples/README.md](examples/README.md)).
+explains the steps and the results ([examples/README.md](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/README.md)).
 
 | Example | Question |
 |---|---|
-| [01 Quickstart](examples/01_quickstart/README.md) | Does the model reproduce this river, also in years it was not fitted to? |
-| [02 Uncertainty](examples/02_uncertainty/README.md) | What range of temperatures should we expect, and does that range hold? How is a range that holds too rarely widened? |
-| [03 Compliance](examples/03_compliance/README.md) | How likely is it that a temperature limit was exceeded? |
-| [04 Scenario](examples/04_scenario/README.md) | What difference would taking 30% of the flow make? |
-| [05 Gaps](examples/05_gaps/README.md) | What should I do about missing data? |
-| [06 Cross-validation](examples/06_cross_validation/README.md) | Does the model predict every year well? Which version should I use? Which parameters matter most? |
-| [07 Preparing data](examples/07_preparing_data/README.md) | How do I turn raw logger files into checked daily input files? |
-| [08 Climate](examples/08_climate/README.md) | How much warmer would the river be in a warmer climate? |
-| [09 Integrator stability](examples/09_integrator_stability/README.md) | Why is `CRN` the default, and when do the other integrators fail? |
+| [01 Quickstart](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/01_quickstart/README.md) | Does the model reproduce this river, also in years it was not fitted to? |
+| [02 Uncertainty](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/02_uncertainty/README.md) | What range of temperatures should we expect, and does that range hold? How is a range that holds too rarely widened? |
+| [03 Compliance](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/03_compliance/README.md) | How likely is it that a temperature limit was exceeded? |
+| [04 Scenario](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/04_scenario/README.md) | What difference would taking 30% of the flow make? |
+| [05 Gaps](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/05_gaps/README.md) | What should I do about missing data? |
+| [06 Cross-validation](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/06_cross_validation/README.md) | Does the model predict every year well? Which version should I use? Which parameters matter most? |
+| [07 Preparing data](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/07_preparing_data/README.md) | How do I turn raw logger files into checked daily input files? |
+| [08 Climate](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/08_climate/README.md) | How much warmer would the river be in a warmer climate? |
+| [09 Integrator stability](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/09_integrator_stability/README.md) | Why is `CRN` the default, and when do the other integrators fail? |
 
 **Many rivers at once.** The notebook
-[notebooks/colab_camels_ch_assessment.ipynb](notebooks/colab_camels_ch_assessment.ipynb)
+[notebooks/colab_camels_ch_assessment.ipynb](https://github.com/LukeAFullard/pyair2stream/blob/main/notebooks/colab_camels_ch_assessment.ipynb)
 downloads the CAMELS-CH data and runs the full workflow (DE-MCMC,
 cross-validation, held-out years) on every qualifying Swiss river, on Google
 Colab or locally, resuming where it stopped. All 81 rivers take about 3 hours
@@ -203,7 +211,7 @@ on 4 cores.
 4. Check that answer on the years you calibrated on, and correct it for the
    model's error on the hottest days (cross-validation, example 03).
 5. Report a probability with its range and the check, not a yes or no. Work
-   through the checklist in [User Guide §14](USER_GUIDE.md#14-checklist-for-results-that-support-a-decision).
+   through the checklist in [User Guide §14](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#14-checklist-for-results-that-support-a-decision).
 
 The model gives daily **means**. A limit on daily maximum temperature needs an
 extra step, which you must justify.
@@ -212,36 +220,36 @@ extra step, which you must justify.
 
 | If you want to... | Read |
 |---|---|
-| prepare data, choose settings, run the model and read the results | [USER_GUIDE.md](USER_GUIDE.md) |
-| follow a worked example | [examples/](examples/README.md) |
-| understand the uncertainty ranges and probabilities, and which tool answers which question | [docs/UNCERTAINTY.md](docs/UNCERTAINTY.md) (start with §1) and [User Guide §11](USER_GUIDE.md#which-tool-for-which-question) |
-| know exactly what the software computes, and its limits | [docs/METHODS.md](docs/METHODS.md) (read §16 before using results for a decision) |
-| see the evidence that it works | [validation/REPORT.md](validation/REPORT.md), and the 81-river check in [validation/reports/CAMELS_CH.md](validation/reports/CAMELS_CH.md) |
-| see which published results it reproduces, and the errors found in them | [docs/PUBLISHED_RESULTS.md](docs/PUBLISHED_RESULTS.md) |
-| see what changed between versions | [CHANGELOG.md](CHANGELOG.md) |
-| read the draft journal article and its supplement | [paper/README.md](paper/README.md) |
+| prepare data, choose settings, run the model and read the results | [USER_GUIDE.md](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md) |
+| follow a worked example | [examples/](https://github.com/LukeAFullard/pyair2stream/blob/main/examples/README.md) |
+| understand the uncertainty ranges and probabilities, and which tool answers which question | [docs/UNCERTAINTY.md](https://github.com/LukeAFullard/pyair2stream/blob/main/docs/UNCERTAINTY.md) (start with §1) and [User Guide §11](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#which-tool-for-which-question) |
+| know exactly what the software computes, and its limits | [docs/METHODS.md](https://github.com/LukeAFullard/pyair2stream/blob/main/docs/METHODS.md) (read §16 before using results for a decision) |
+| see the evidence that it works | [validation/REPORT.md](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md), and the 81-river check in [validation/reports/CAMELS_CH.md](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/reports/CAMELS_CH.md) |
+| see which published results it reproduces, and the errors found in them | [docs/PUBLISHED_RESULTS.md](https://github.com/LukeAFullard/pyair2stream/blob/main/docs/PUBLISHED_RESULTS.md) |
+| see what changed between versions | [CHANGELOG.md](https://github.com/LukeAFullard/pyair2stream/blob/main/CHANGELOG.md) |
+| read the draft journal article and its supplement | [paper/README.md](https://github.com/LukeAFullard/pyair2stream/blob/main/paper/README.md) |
 
 ## Is it correct?
 
-A [validation suite](validation/README.md) tests this. Its results are in
-[validation/REPORT.md](validation/REPORT.md). In short:
+A [validation suite](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/README.md) tests this. Its results are in
+[validation/REPORT.md](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md). In short:
 
 - **Same results as the original program.** It computes the same water
   temperatures as the original Fortran program, to 5×10⁻⁶ °C, for every model
-  version and solution method ([V1](validation/REPORT.md#v1)).
+  version and solution method ([V1](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v1)).
 - **Reproduces published results.** The model's authors published results for
   three Swiss rivers, in 2015 and 2016. Given their parameters, pyair2stream
   reproduces all 30 published errors of each paper
-  ([V2](validation/REPORT.md#v2), [V13](validation/REPORT.md#v13)). It also
+  ([V2](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v2), [V13](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v13)). It also
   reproduces an independent group's simulations for 23 rivers in British
   Columbia, day by day. One of their 46 series matches only when a date error
-  in their run is copied ([V15](validation/REPORT.md#v15)).
+  in their run is copied ([V15](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v15)).
 - **Finds errors in those publications.** Each of the three studies has an
-  error or a missing detail. [docs/PUBLISHED_RESULTS.md](docs/PUBLISHED_RESULTS.md)
+  error or a missing detail. [docs/PUBLISHED_RESULTS.md](https://github.com/LukeAFullard/pyair2stream/blob/main/docs/PUBLISHED_RESULTS.md)
   lists them, with the evidence.
 - **Finds a known answer.** On data made by the model from known parameters,
   the fitted model predicts other years to within 0.04 °C
-  ([V3](validation/REPORT.md#v3)).
+  ([V3](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v3)).
 - **Uncertainty ranges on made-up data.** On data made by the model from
   known parameters, 90% ranges for single days held on 89–91% of days, and
   every level from 50% to 99% was within 1.5 points of its target. With the
@@ -249,34 +257,34 @@ A [validation suite](validation/README.md) tests this. Its results are in
   the time. That stayed true when each year's errors were shifted by a
   different amount, as on real rivers: parameter ranges and the ranges of
   paired scenario differences still held, but 90% ranges of 30-day means held
-  only 83–85% of the time ([V4](validation/REPORT.md#v4)).
+  only 83–85% of the time ([V4](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v4)).
 - **Uncertainty ranges on real rivers are a little narrow.** On real rivers, in
   years not used for fitting, 90% ranges held on 85–90% of days
-  ([V5](validation/REPORT.md#v5)). On 23 rivers in British Columbia, which
+  ([V5](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v5)). On 23 rivers in British Columbia, which
   played no part in developing the error model, they held on 87% of days (95%
   confidence interval 82–91%, rivers and months resampled) and 85% of 30-day
-  means (77–92%) ([V18](validation/REPORT.md#v18)).
+  means (77–92%) ([V18](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v18)).
 - **An optional widening for sites where ranges hold too rarely.** The
   cross-validation measures how far the years it held out fell outside their
   ranges, and a margin of that size can widen the ranges (conformal margins).
   On the British Columbia rivers, 90% ranges then held on 91% of days
   (86–94%) and 92% of 30-day means (86–97%). On the Swiss rivers, where they
   already held, the margins were small and the ranges kept holding
-  ([V19](validation/REPORT.md#v19)).
+  ([V19](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v19)).
 - **Tested once on rivers it had never seen.** After V19 the method was frozen,
   and the pass criteria were written down before any model was run on 30
   rivers of the north-eastern United States, chosen by a fixed rule from USGS
   records. With the margins, 90% ranges in later years held on 92% of days
   (90–94%) and 93% of 30-day means (90–96%), and the check passes. Without
   them they held on 91% of days, but 95% ranges in held-out years held on only
-  92% of days and 91% of 30-day means ([V20](validation/REPORT.md#v20)).
+  92% of days and 91% of 30-day means ([V20](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v20)).
 - **Single rivers vary.** The figures above are averages over rivers. With the
   margins, a new river's 90% ranges for later-year days are expected to hold on
   about 88–98% of days (95% prediction range from how much the rivers differed,
   V20; 88–97% in British Columbia, V19). The range depends on the region: on
   81 Swiss rivers it was 83–95% (below).
   Check your own river by
-  cross-validation ([User Guide §14](USER_GUIDE.md#14-checklist-for-results-that-support-a-decision)).
+  cross-validation ([User Guide §14](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#14-checklist-for-results-that-support-a-decision)).
 - **81 Swiss rivers (exploratory).** Run with default settings on every
   CAMELS-CH river with at least 3 complete years, the model's median error in
   held-out years was 0.87 °C, and its 90% ranges held on 87.5% of held-out
@@ -284,25 +292,25 @@ A [validation suite](validation/README.md) tests this. Its results are in
   88%. The largest errors were just below large lakes, which a model without
   lake storage cannot represent. No pass criteria were fixed in advance, so
   this is not one of the 20 checks
-  ([validation/reports/CAMELS_CH.md](validation/reports/CAMELS_CH.md)).
+  ([validation/reports/CAMELS_CH.md](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/reports/CAMELS_CH.md)).
 - **Probabilities need the check.** The model can be too warm on the hottest
   days. So ranges for yearly peaks read straight from the simulations
   (uncorrected) held in only 73–92% of years. The correction shifts every
   simulated peak by the model's average error in that statistic in years it
   was not fitted to, measured by cross-validation, with an allowance for the
   uncertainty of that average. Corrected ranges held in 85–94% of years
-  ([V11](validation/REPORT.md#v11)).
+  ([V11](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v11)).
 - **Warmer and lower-flow years.** Fitted on the coolest years, the model
   predicted the warmest years almost as well: at most 0.07 °C worse. The same
   held when it was fitted on the highest-flow years and tested on the
   lowest-flow years. It beat both simple alternatives in 10 of 12 cases; the
-  two others are version 5 on the Rhône ([V10](validation/REPORT.md#v10),
+  two others are version 5 on the Rhône ([V10](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v10),
   which does not pass: see below).
 - **How many years of data.** Fitted on any 3 consecutive years, the model
   predicted later years almost as well as when fitted on the whole record (7
   to 21 years): the median error was at most 0.03 °C larger. One year was often
   enough, but an unusual year made the predictions up to 0.18 °C worse
-  ([V16](validation/REPORT.md#v16)).
+  ([V16](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v16)).
 - **Better than a regression.** In years not used for fitting, version 8
   predicted daily temperatures better than every regression on air temperature
   on 23 of 26 rivers. The median error was 0.74 °C against 0.89 °C for the
@@ -311,7 +319,7 @@ A [validation suite](validation/README.md) tests this. Its results are in
   British Columbia it did better than every regression on 13 of 23 rivers for
   yearly peaks, and on 16 of 23 for the hottest days. On the Swiss yearly
   peaks, a straight line on air temperature did about as well
-  ([V17](validation/REPORT.md#v17)).
+  ([V17](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/REPORT.md#v17)).
 - **Where it falls short.** Five of the 20 checks do not meet all their
   criteria:
   - V5: daily 95% and 99% ranges were too narrow on some rivers in years not
@@ -334,7 +342,7 @@ A [validation suite](validation/README.md) tests this. Its results are in
   Most of these point to version 5 on a flow-driven river, to ranges above
   90%, and to 30-day means; the conformal margins (V19, V20) correct the
   last two. The report gives the details. Check your own results on
-  years not used for fitting ([User Guide §14](USER_GUIDE.md#14-checklist-for-results-that-support-a-decision)).
+  years not used for fitting ([User Guide §14](https://github.com/LukeAFullard/pyair2stream/blob/main/USER_GUIDE.md#14-checklist-for-results-that-support-a-decision)).
 
 To run the tests and the validation suite (the Fortran comparison tests and V1
 need `gfortran` and the submodule; without them those tests fail rather than
@@ -342,7 +350,7 @@ skip, so a passing run always means the Fortran comparison ran):
 
 ```bash
 git submodule update --init --recursive
-pip install -e . pytest
+pip install -e ".[examples]" pytest      # [examples]: openpyxl, for published tables in Excel files
 pytest tests/
 python validation/run_all.py --quick     # about 2 minutes; the full suite takes 4 to 5 hours on 4 cores
 ```
@@ -358,7 +366,7 @@ With the same settings, the results match the Fortran. The main differences:
   scenario runs, instead of being recomputed;
 - new features: uncertainty, scenarios, gaps, cross-validation and more.
 
-The full list is in [docs/METHODS.md §17](docs/METHODS.md#17-differences-from-the-fortran-original).
+The full list is in [docs/METHODS.md §17](https://github.com/LukeAFullard/pyair2stream/blob/main/docs/METHODS.md#17-differences-from-the-fortran-original).
 
 ## Citing
 
@@ -368,18 +376,19 @@ Please cite the original model:
 > temperature as a function of air temperature and discharge. *Environmental
 > Research Letters*, 10(11), 114011. https://doi.org/10.1088/1748-9326/10/11/114011
 
-Also record the pyair2stream version you used. There are no tagged releases
-yet, so give the git commit (`git rev-parse HEAD`), for example:
+Also give the pyair2stream version you used (`pip show pyair2stream`) or, if
+you installed it from the repository, the git commit (`git rev-parse HEAD`),
+for example:
 
-> Water temperatures were simulated with pyair2stream
-> (https://github.com/LukeAFullard/pyair2stream, commit `<sha>`).
+> Water temperatures were simulated with pyair2stream `<version>`
+> (https://github.com/LukeAFullard/pyair2stream).
 
 ## Help
 
 To report a problem or ask a question, open an issue on
 [GitHub](https://github.com/LukeAFullard/pyair2stream/issues). Please include
-your settings file, the full error message and the pyair2stream commit.
+your settings file, the full error message and the pyair2stream version or commit.
 
 ## License
 
-[CC BY-SA 3.0](LICENSE), the license of the original air2stream code.
+[CC BY-SA 3.0](https://github.com/LukeAFullard/pyair2stream/blob/main/LICENSE), the license of the original air2stream code.

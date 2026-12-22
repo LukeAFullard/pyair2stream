@@ -1068,6 +1068,9 @@ happened for 5 of 6 combinations of model version and statistic. The highest
 - It assumes the model's average bias in the statistic is the same in the years
   predicted as in the years held out.
 - It corrects the centre of the range, not its shape.
+- A shifted count of days can fall below zero. Pass `lower=0` for counts
+  (`scenario.correct_statistic(days, dev, seed=1, lower=0)`); values below it are
+  set to 0.
 - It applies to yearly statistics. Ranges for daily values and 7-day means are
   much less affected (sections [6](#6-daily-prediction-intervals) and [13](#13-choosing-the-level-90-95-or-99)).
 
@@ -1220,8 +1223,15 @@ will not settle usually means the data cannot pin down all the parameters.
 and central interval at `uncertainty_options.parameter_interval` (default 90%),
 and whether zero lies outside its central 95% (`Significantly_Diff_From_Zero`:
 zero is outside the central 95% credible interval, the Bayesian counterpart of
-a 5%-level test, whatever the interval's level; meaningful only
-for parameters where zero means "no effect": `a2`, `a4`, `a5`, `a6`, `a8`).
+a 5%-level test, whatever the interval's level). Read it only for parameters
+where zero means "no effect" (`a2`, `a4`, `a8`). It is blank where it could not
+come out both ways or means nothing: for `a7`, a time of year, for a parameter
+the model version does not use, and for one whose `parameter_bounds` do not
+extend to both sides of zero. The usual range of `a5` and `a6` starts at 0, so
+every sampled value is above zero whatever the data say. To ask whether a river
+needs the seasonal term (`a6`), compare the held-out error with and without it in
+a cross-validation: version 5 against version 3, or version 7 or 8 against the
+same version with `a6` and `a7` fixed at 0 (minimum and maximum both 0).
 `parameter_correlation_*.png` shows how the parameters move together, and
 `MCMC_chain_*.csv` holds every parameter set collected.
 
@@ -1253,6 +1263,12 @@ the rows `jackknife_se` (standard error) and `jackknife_90_lower`,
 the mean of the folds ± a Student t value times the standard error. The
 standard error is about √(n − 1) times the spread between folds, for n years,
 because each fold shares all but one year with the others. Only whole years count as blocks.
+
+`a7` is a time of year, so 0 and 1 are the same day. Its mean and intervals (here
+and in the MCMC table) allow for that, and can run past 0 or 1: 0.95 to 1.04 is
+mid-December to mid-January. The calibration itself cannot cross its bounds, so if
+`a7` is close to 0 or 1, calibrate with bounds of 0.5 to 1.5; otherwise the MCMC
+interval stops at New Year.
 
 Do **not** use the `std` row as an uncertainty. It is only the spread between
 folds, which share most of their data, so it is far too small: in V4 the

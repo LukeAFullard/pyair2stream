@@ -22,6 +22,8 @@ python examples/05_gaps/run.py          # about two minutes
 python examples/05_gaps/gap_study.py    # the test of gap-tolerant mode: about ten minutes
 ```
 
+`gap_study.py` also needs `openpyxl` (`pip install ".[examples]"`).
+
 `run.py` runs four calibrations with `pyair2stream.run` and draws the figures
 of the first sections.
 `gap_study.py` runs about 130 calibrations and draws the figures of

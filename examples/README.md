@@ -15,6 +15,9 @@ settings of each step to `output/<step>.yaml`; the others call
 `pyair2stream.run` (USER_GUIDE [§7.2](../USER_GUIDE.md#72-from-python)). Each
 step can also be run from a terminal with `pyair2stream --config <settings file>`.
 
+Example 09 and the gap study of example 05 read published tables in Excel files, which needs
+`openpyxl`: install the package from the repository with `pip install ".[examples]"`.
+
 | Example | Question | Time |
 |---|---|---|
 | [01 Quickstart](01_quickstart/README.md) | Can the model reproduce this river, also in years it was not fitted to? | under 1 min |

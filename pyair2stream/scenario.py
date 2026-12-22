@@ -362,7 +362,7 @@ def inside_range(pit_value, level: float):
     return np.abs(np.asarray(pit_value, dtype=np.float64) - 0.5) <= level / 200.0
 
 
-def correct_statistic(values: np.ndarray, deviations, seed=None) -> np.ndarray:
+def correct_statistic(values: np.ndarray, deviations, seed=None, lower=None, upper=None) -> np.ndarray:
     """
     Correct the simulated values of a yearly statistic for the model's typical error
     in that statistic, measured by cross-validation (docs/METHODS.md §13).
@@ -382,11 +382,17 @@ def correct_statistic(values: np.ndarray, deviations, seed=None) -> np.ndarray:
     deviations : array-like
         At least 3 cross-validated deviations of the same statistic.
     seed : int, optional
+    lower, upper : float, optional
+        Limits the statistic cannot pass: corrected values beyond them are set to them. For a
+        number of days above a threshold give `lower=0` (a warning says so if it was left out),
+        and `upper` the days of the year or season if the counts come near it.
 
     Returns
     -------
     ndarray, same shape as `values`
     """
+    if lower is not None and upper is not None and lower > upper:
+        raise ValueError(f"lower ({lower:g}) must not exceed upper ({upper:g}).")
     d = np.asarray(deviations, dtype=np.float64)
     d = d[np.isfinite(d)]
     n = len(d)
@@ -395,7 +401,15 @@ def correct_statistic(values: np.ndarray, deviations, seed=None) -> np.ndarray:
     values = np.asarray(values, dtype=np.float64)
     se = float(np.std(d, ddof=1) / np.sqrt(n))
     rng = np.random.default_rng(seed)
-    return values + float(np.mean(d)) + se * rng.standard_t(n - 1, size=values.shape)
+    out = values + float(np.mean(d)) + se * rng.standard_t(n - 1, size=values.shape)
+    if lower is None:
+        v = values[np.isfinite(values)]
+        if v.size and np.all((v >= 0) & (v == np.round(v))) and np.any(out[np.isfinite(values)] < 0):
+            print("Warning: correct_statistic: the values look like counts of days, and some corrected "
+                  "values are below 0. Pass lower=0.")
+    if lower is not None or upper is not None:
+        out = np.clip(out, lower, upper)
+    return out
 
 
 def paired_difference(ens_a: np.ndarray, ens_b: np.ndarray) -> np.ndarray:

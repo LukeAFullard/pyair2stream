@@ -86,6 +86,37 @@
   parameters in all three runs in 7 of 15 cases (8 before).
 
 ### Fixed
+- **"Differs from zero" is blank where it could not come out both ways.** In
+  `parameter_significance_*.csv`, `Significantly_Diff_From_Zero` was always
+  `True` for a parameter whose bounds start at 0 (`a5` and `a6` with the usual
+  bounds), whatever the data said, and the documentation called it meaningful
+  for them. It is now blank for a parameter whose `parameter_bounds` do not
+  extend to both sides of zero, one the version does not use, and `a7`.
+  `parameter_summary` takes the bounds (`parmin`, `parmax`).
+- **The seasonal timing `a7` is treated as a time of year.** 0 and 1 are the same
+  day, but the jackknife rows and the `mean` and `std` of `cv_results.csv`, the
+  figure of the parameters by fold, and the DE-MCMC parameter table and
+  correlations took 0.99 and 0.01 as almost a year apart. On synthetic data
+  with a7 = 0.995 the 90% jackknife interval ran from -0.84 to 2.51; it now
+  runs from 0.99 to 1.01. Rivers whose folds do not cross New Year are
+  unaffected, which includes every published interval.
+- **Corrected day counts below zero.** `scenario.correct_statistic` takes `lower`
+  and `upper`: with `lower=0`, a corrected number of days above a threshold is
+  never negative. Without it, values that look like counts give a warning.
+  Examples 03 and 08 and checks V9, V11 and V18 use it. Their results are
+  unchanged, except in V18 for the 80% range of corrected counts, which held in
+  64.4% of held-out years instead of 65.2% (63.0% instead of 63.7% with the
+  daily rho); V18 fails that criterion either way. The committed report is from
+  the run before this change.
+- **Oldest accepted dependencies.** numpy 1.20 failed on `import pyair2stream`,
+  and matplotlib below 3.5 drew figures without their tick labels. The minimums
+  are now numpy 1.21 and matplotlib 3.5, and a CI job runs the test suite on the
+  oldest version of every dependency.
+- **PyPI page.** The license is given as an SPDX expression (`CC-BY-SA-3.0`); a
+  build used to add the classifier "Other/Proprietary License". Links in
+  `README.md` are full addresses, so they work on PyPI, and the install
+  instructions start with `pip install pyair2stream`. A CI job builds the
+  package, checks its metadata and runs the quickstart from the wheel.
 - **Scores of earlier runs are no longer reported as this run's.** `run()`
   and the summary read `goodness_of_fit_*.csv` and `cv_results.csv` only if
   this run wrote them, as already for the other files of a shared output
@@ -107,6 +138,10 @@
   validation (versions 4 and 8).
 
 ### Housekeeping
+- `openpyxl` is no longer installed with the package, which does not use it. Example
+  09, the gap study of example 05 and the validation suite need it:
+  `pip install ".[examples]"`.
+- `pyproject.toml` uses the standard `[project]` table.
 - Test files named after audit reports renamed by subject
   (`test_report08_aggregation.py` → `test_aggregation.py`,
   `test_report08_e2e_cli.py` → `test_e2e_cli.py`,

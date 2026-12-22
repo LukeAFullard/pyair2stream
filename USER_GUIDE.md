@@ -66,10 +66,17 @@ You control a run with one settings file (YAML) and your data files (CSV).
 You need Python 3.9 or newer. It is tested on Python 3.9, 3.12 and 3.14.
 
 ```bash
+pip install pyair2stream
+pyair2stream --help        # check that it installed
+```
+
+The examples and their data are in the repository, not in the installed package.
+To run them, or to use the latest development version, install from a copy of it:
+
+```bash
 git clone https://github.com/LukeAFullard/pyair2stream.git
 cd pyair2stream
-pip install .
-pyair2stream --help        # check that it installed
+pip install ".[examples]"
 ```
 
 ## 3. Your first run: the bundled example
@@ -378,7 +385,7 @@ sensitivity_perturbation_mode: "value"   # "value" or "range" (§11)
 | `a4` | how discharge changes the river's thermal inertia (an exponent) |
 | `a5` | a constant term, scaled by discharge |
 | `a6` | the size of an extra yearly cycle |
-| `a7` | the timing of that cycle, as a fraction of the year |
+| `a7` | the timing of that cycle, as a fraction of the year (0 and 1 are the same day; if the best fit is close to either, use bounds of 0.5 to 1.5, so that New Year is inside the range) |
 | `a8` | a return-to-balance term, scaled by discharge |
 
 You always give 8 bounds. Parameters your version does not use are set to
@@ -1093,7 +1100,8 @@ With the correction, the 90% ranges held in 85–94% of years (V11). Report the
 corrected probability together with the check's summary
 (`cv_yearly_statistics_summary.csv`). `correct_statistic` needs at least 3
 held-out years; with fewer than about 5, the check says little and the
-correction is wide. The correction is random (`seed=` makes it repeatable). Use
+correction is wide. For a number of days above a threshold, add `lower=0`, so
+that no corrected count is below zero. The correction is random (`seed=` makes it repeatable). Use
 the same threshold and season in the cross-validation and in
 `year_statistics`.
 
@@ -1340,6 +1348,8 @@ test with known parameters, they contained the true values 83–95% of the time
   fit. Another `random_seed` alone changed the intervals' typical width by a
   factor of 0.65 to 1.41 ([V12](validation/REPORT.md#v12)). For poorly
   determined parameters, repeat the run with a second seed.
+- `a7` is a time of year, so 0 and 1 are the same day. Its interval can run
+  past them: 0.95 to 1.04 is mid-December to mid-January.
 
 Cross-validation runs only with `run_mode` `DE`, `PSO` or `LATHYP`. In other
 run modes it is ignored, with a warning.

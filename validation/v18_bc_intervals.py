@@ -271,7 +271,8 @@ def _held_out_years(args):
             others = per_year[(per_year.statistic == r.statistic) & (per_year.year != r.year)].deviation
             if len(others) < 3:       # correct_statistic needs three other years
                 continue
-            corrected = scenario.correct_statistic(sims[(r.year, r.statistic)], others, seed=int(r.year))
+            corrected = scenario.correct_statistic(sims[(r.year, r.statistic)], others, seed=int(r.year),
+                                                   lower=0 if r.statistic == scenario.YEARLY_STATISTICS[2] else None)
             out["years"].append({"station": st, "rho_timescale": rho, "year": r.year, "statistic": r.statistic,
                                  "pit": r.pit, "pit_corrected": scenario.pit(corrected, r.measured, rng)})
     return out

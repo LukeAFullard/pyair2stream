@@ -360,6 +360,47 @@ def test_jackknife_scales_up_when_some_blocks_are_never_held_out():
         jackknife_rows(par, n_blocks=4)
 
 
+def test_unwrap_phase_moves_only_values_across_new_year():
+    from pyair2stream.config import unwrap_phase
+    x = np.array([0.40, 0.55, 0.69])
+    np.testing.assert_array_equal(unwrap_phase(x), x)
+    np.testing.assert_array_equal(unwrap_phase([1.02, 0.97, 1.05]), [1.02, 0.97, 1.05])   # bounds past 1
+    np.testing.assert_allclose(unwrap_phase([0.98, 0.99, np.nan, 0.01]), [0.98, 0.99, np.nan, 1.01])
+    np.testing.assert_allclose(unwrap_phase([0.98, 0.02, 0.01]), [-0.02, 0.02, 0.01])
+
+
+def test_jackknife_of_the_seasonal_timing_does_not_break_at_new_year():
+    # The same folds, half a year apart: the interval must have the same width around the shifted centre.
+    middle = np.array([0.490, 0.495, 0.499, 0.505, 0.500, 0.497])
+    par = np.tile(np.arange(8.0), (6, 1))
+    par[:, 6] = middle
+    se, lo, hi = jackknife_rows(par, n_blocks=6, phase=(6,))
+    plain = jackknife_rows(par, n_blocks=6)
+    assert (se["p7"], lo["p7"], hi["p7"]) == tuple(r["p7"] for r in plain)      # unchanged away from New Year
+    par[:, 6] = (middle + 0.5) % 1.0
+    se2, lo2, hi2 = jackknife_rows(par, n_blocks=6, phase=(6,))
+    assert se2["p7"] == pytest.approx(se["p7"])
+    assert hi2["p7"] - lo2["p7"] == pytest.approx(hi["p7"] - lo["p7"])
+    assert (lo2["p7"] - lo["p7"]) % 1 == pytest.approx(0.5)
+    assert hi2["p7"] - lo2["p7"] < 0.1 < jackknife_rows(par, n_blocks=6)[2]["p7"] - lo2["p7"]
+    # Folds all over the year: the interval is the whole year, no wider.
+    par[:, 6] = [0.0, 0.2, 0.4, 0.55, 0.7, 0.9]
+    _, lo3, hi3 = jackknife_rows(par, n_blocks=6, phase=(6,))
+    assert hi3["p7"] - lo3["p7"] == pytest.approx(1.0)
+
+
+def test_summarize_treats_a7_as_a_time_of_year():
+    def fold(k, a7):
+        return FoldResult(fold_id=k, label=str(2001 + k), held_out_start=pd.Timestamp("2001-01-01"),
+                          held_out_end=pd.Timestamp("2001-12-31"), n_obs_held_out=365, nse=0.9, kge=0.9,
+                          rmse=0.5, par_best=np.array([1, 1, 1, 0, 0, 1, a7, 0]),
+                          obs_held_out=np.ones(3), sim_held_out=np.ones(3))
+    t = summarize([fold(k, a) for k, a in enumerate((0.99, 0.995, 0.005, 0.99))], n_blocks=4).set_index("fold")
+    assert t.loc["mean", "p7"] == pytest.approx(0.995) and t.loc["std", "p7"] < 0.01
+    assert 0.9 < t.loc["jackknife_90_lower", "p7"] < 0.995 < t.loc["jackknife_90_upper", "p7"] < 1.1
+    assert t.loc["2003", "p7"] == 0.005                      # each fold's value as fitted
+
+
 def test_summarize_adds_jackknife_rows_and_count_blocks(dummy_data):
     config = CVConfig(unit="year")
     assert count_blocks(dummy_data, config) == 4          # 2010-2013
