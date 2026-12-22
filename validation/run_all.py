@@ -38,7 +38,7 @@ CHECKS = [("V1", "v1_fortran"), ("V2", "v2_published"), ("V3", "v3_recovery"), (
           ("V14", "v14_hot_days"), ("V15", "v15_british_columbia"),
           ("V16", "v16_record_length"), ("V17", "v17_regression"),
           ("V18", "v18_bc_intervals"), ("V19", "v19_conformal"),
-          ("V20", "v20_usa_northeast")]
+          ("V20", "v20_usa_northeast"), ("V21", "v21_long_means")]
 
 
 def git_state() -> str:

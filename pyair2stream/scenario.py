@@ -54,6 +54,15 @@ def _warn_days_without_value(ensemble: np.ndarray, consequence: str) -> None:
               f"mode); {consequence}.")
 
 
+LONGEST_COVERED = 31         # days: the longest means whose ranges the validation supports
+
+
+def _days_per_period(offset) -> float:
+    """The length in days of a pandas offset (about, for calendar periods)."""
+    start = pd.Timestamp("2001-01-01") + 0 * offset
+    return ((start + 13 * offset) - (start + offset)) / pd.Timedelta(days=12)
+
+
 def aggregate(ensemble: np.ndarray, dates, how: str = 'mean', freq: str = '7D',
               min_days=None, return_periods: bool = False):
     """
@@ -136,6 +145,11 @@ def aggregate(ensemble: np.ndarray, dates, how: str = 'mean', freq: str = '7D',
         print(f"Warning: {int((~enough).sum())} of {len(enough)} period(s) ({freq}) have {rule} with a "
               "simulated value (the dates cover them only in part, or some days have no value); "
               f"they have no {how} (NaN)." + (" Set min_days to accept partial periods." if min_days is None else ""))
+    if how in ("mean", "sum") and _days_per_period(offset) > LONGEST_COVERED:
+        print(f"Note: ranges of a {how} over more than about a month are too narrow when taken from the simulations "
+              "(whole years run warmer or colder than the error model allows). For a season's or a year's mean use "
+              "scenario.season_means and scenario.correct_mean (docs/METHODS.md §13). This does not apply to the "
+              "difference of two paired scenarios.")
     if min_days is not None:
         _warn_days_without_value(ensemble, f"each period's {how} uses only the days that have one")
     return (result, periods) if return_periods else result
@@ -410,6 +424,129 @@ def correct_statistic(values: np.ndarray, deviations, seed=None, lower=None, upp
     if lower is not None or upper is not None:
         out = np.clip(out, lower, upper)
     return out
+
+
+LONG_MEANS = ("season mean", "yearly mean")
+MIN_DEVIATIONS = 3          # held-out years needed for correct_statistic and correct_mean
+
+
+def season_means(ensemble: np.ndarray, dates, months=None, years=None, min_share: float = 1.0) -> dict:
+    """
+    The mean of each year's season, or of each whole year, for each ensemble member (row).
+
+    The simulations understate how far such means are off, because some whole years run
+    warmer or colder than the model: get their range with `correct_mean`
+    (docs/METHODS.md §13).
+
+    Parameters
+    ----------
+    ensemble : ndarray, shape (n_samples, n_days), or (n_days,) for one series
+    dates : array-like of datetime-like, length n_days (consecutive days)
+    months : list of int, optional
+        The calendar months of the season, e.g. [6, 7, 8, 9]. Default: the whole year.
+    years : array-like of int, length n_days, optional
+        Year label of each day (for a season that spans New Year, use water years);
+        default: calendar year.
+    min_share : float
+        The share of the season's days that must have a value (default: all of them). The
+        mean is over the days that have one.
+
+    Returns
+    -------
+    dict
+        {year: ndarray of shape (n_samples,)}. Years with too few days are left out.
+    """
+    if not 0.0 < min_share <= 1.0:
+        raise ValueError(f"min_share must be above 0 and at most 1, got {min_share!r}")
+    ens = np.atleast_2d(np.asarray(ensemble, dtype=np.float64))
+    idx = pd.DatetimeIndex(dates)
+    labels = np.asarray(idx.year if years is None else years)
+    if months is not None and (len(months) == 0 or not set(months) <= set(range(1, 13))):
+        raise ValueError(f"months must list calendar months 1-12, got {months!r}")
+    in_season = np.isin(idx.month, months) if months is not None else np.ones(len(idx), dtype=bool)
+    # The first day of a year: 1 January, or for other labels the day on which the label changes.
+    change = np.flatnonzero(labels[1:] != labels[:-1]) + 1
+    first = idx[change[0]] if len(change) else idx[0]
+    start = (1, 1) if years is None else (first.month, first.day)
+    out = {}
+    for year in np.unique(labels):
+        x = ens[:, (labels == year) & in_season]
+        if x.shape[1] == 0:
+            continue
+        # The days the season should have, whether or not the dates cover them.
+        day = idx[np.flatnonzero(labels == year)[0]]
+        begin = pd.Timestamp(day.year - int((day.month, day.day) < start), *start)
+        whole = pd.date_range(begin, begin + pd.DateOffset(years=1), inclusive="left")
+        need = len(whole) if months is None else int(np.isin(whole.month, months).sum())
+        ok = np.isfinite(x)
+        if ok.sum(axis=1).min() < max(1.0, min_share * need - 1e-9):
+            continue
+        out[int(year)] = np.sum(np.where(ok, x, 0.0), axis=1) / ok.sum(axis=1)
+    return out
+
+
+def held_out_range(centre, deviations, level: float, lower=None):
+    """
+    The central `level`% range of a season's or a year's mean in a new year, from the held-out
+    years' `deviations` (measured minus the median of the simulations):
+
+        centre + mean(d) +- t(level, n - 1) * sd(d) * sqrt(1 + 1/n)
+
+    the prediction interval for one more value of a normal sample of n. `centre` is the
+    median of the new year's simulations. `correct_mean` draws from the same distribution.
+    Never below `lower`. Returns (lower, upper).
+    """
+    from scipy.stats import t as student_t
+    if not (0.0 < level < 100.0):
+        raise ValueError(f"level must be strictly between 0 and 100 (per cent), got {level}")
+    mean, sd, n = _deviation_summary(deviations, "held_out_range")
+    half = student_t.ppf(0.5 + level / 200.0, n - 1) * sd * np.sqrt(1.0 + 1.0 / n)
+    lo, hi = np.asarray(centre) + mean - half, np.asarray(centre) + mean + half
+    return (lo, hi) if lower is None else (np.maximum(lo, lower), np.maximum(hi, lower))
+
+
+def _deviation_summary(deviations, name: str):
+    d = np.asarray(deviations, dtype=np.float64)
+    d = d[np.isfinite(d)]
+    if len(d) < MIN_DEVIATIONS:
+        raise ValueError(f"{name} needs the deviations of at least {MIN_DEVIATIONS} held-out years, got {len(d)}.")
+    return float(d.mean()), float(d.std(ddof=1)), len(d)
+
+
+def correct_mean(values: np.ndarray, deviations, seed=None, lower=None) -> np.ndarray:
+    """
+    Simulated values of a season's or a whole year's mean with the bias and the spread that
+    held-out years show (docs/METHODS.md §13).
+
+    Whole years run warmer or colder than the model by more than its error model allows, so
+    the simulations' own range of a season's or a year's mean is too narrow. This keeps only
+    their median, and takes the rest from the held-out years: median + mean(d) +
+    sd(d) * sqrt(1 + 1/n) * t, with t a Student t variable with n - 1 degrees of freedom (the
+    distribution of one more value of a normal sample of n). With few years the range is wide.
+
+    Parameters
+    ----------
+    values : ndarray, shape (n_samples,)
+        One year's mean in each simulation (`season_means`).
+    deviations : array-like
+        `deviation` of the same period (the same months) in `cv_long_means.csv`, from at least
+        3 held-out years.
+    seed : int, optional
+    lower : float, optional
+        No value is below this (normally `Tice_cover`).
+
+    Returns
+    -------
+    ndarray, same shape as `values`. Not for the difference of two paired scenarios, in which
+    the model's error cancels.
+    """
+    values = np.asarray(values, dtype=np.float64)
+    if values.ndim != 1:
+        raise ValueError(f"correct_mean needs the values of one year (one per simulation), got shape {values.shape}")
+    mean, sd, n = _deviation_summary(deviations, "correct_mean")
+    rng = np.random.default_rng(seed)
+    out = np.nanmedian(values) + mean + sd * np.sqrt(1.0 + 1.0 / n) * rng.standard_t(n - 1, size=values.shape)
+    return out if lower is None else np.maximum(out, lower)
 
 
 def paired_difference(ens_a: np.ndarray, ens_b: np.ndarray) -> np.ndarray:

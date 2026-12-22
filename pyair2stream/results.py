@@ -271,6 +271,7 @@ FILE_DESCRIPTIONS = (
                        "parameter intervals"),
     ("cv_bias_by_month", "cross-validation: the mean error in each month over the held-out years"),
     ("cv_yearly_statistics", "cross-validation: the check of yearly peaks and counts"),
+    ("cv_long_means", "cross-validation: the check of each season's and each year's mean (scenario.correct_mean)"),
     ("cv_interval_coverage.csv", "cross-validation: how often the intervals held, at several levels"),
     ("cv_conformal_margins.csv", "cross-validation: the margins that widen the intervals to the held-out years' "
                                  "coverage (forward_options.conformal_margins)"),

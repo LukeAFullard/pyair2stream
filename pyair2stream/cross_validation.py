@@ -810,6 +810,81 @@ def conformal_margins(results: list[FoldResult], levels=COVERAGE_LEVELS, extra_l
                                        "inside_before", "inside_after"])
 
 
+def check_long_means(results: list[FoldResult], season_months: Optional[list] = None, noise_model: str = "ar1",
+                     level: float = 90.0, n_simulations: int = CHECK_SIMULATIONS, seed: Optional[int] = None):
+    """
+    Did the predicted ranges of each season's mean and each year's mean hold in years the model
+    was not calibrated on (docs/METHODS.md §11, §13)?
+
+    Simulations as in `check_yearly_statistics`. A season (`season_months`; default: the four
+    warmest months) or a year counts if at least MIN_SEASON_OBSERVED of its days were measured;
+    its measured and simulated means are over the measured days.
+
+    Returns
+    -------
+    per_year : DataFrame
+        One row per held-out year and period ("season mean", "yearly mean"): the measured mean,
+        the simulations' median, their central `level`% range and whether it holds the measured
+        mean (`inside`), the deviation (measured minus median; the input of
+        `scenario.correct_mean`), and the range that `correct_mean` gives from the other folds'
+        deviations only (`corrected_lower`, `corrected_upper`, `inside_corrected`; empty with
+        fewer than 3 other years).
+    summary : DataFrame
+        One row per period: number of years; the share inside without and with the correction;
+        the mean and standard deviation of the deviations, and the standard deviation that the
+        error model gives (`simulated_sd`). A `sd_deviation` well above `simulated_sd` means
+        that whole years run warmer or colder than the error model allows.
+    """
+    from .scenario import LONG_MEANS, MIN_DEVIATIONS, central_range, held_out_range, season_means
+    level = float(level)
+    folds = [r for r in results if r.dates_held_out is not None and np.isfinite(r.sigma)]
+    if season_months is None and folds:
+        dates = pd.DatetimeIndex([]).append([r.dates_held_out for r in folds])
+        obs = np.concatenate([np.where(r.obs_held_out == MISSING_DATA_SENTINEL, np.nan, r.obs_held_out) for r in folds])
+        season_months = warmest_months(dates, obs)
+    rows, floors = [], {}
+    for r in folds:
+        rng = np.random.default_rng(None if seed is None else [int(seed), int(r.fold_id), 11])
+        obs, ens = _fold_ensemble(r, noise_model, n_simulations, rng)
+        floors[r.label] = r.ice_floor
+        for period, months in zip(LONG_MEANS, (season_months, None)):
+            kw = dict(months=months, years=r.years_held_out, min_share=MIN_SEASON_OBSERVED)
+            measured, simulated = season_means(obs, r.dates_held_out, **kw), season_means(ens, r.dates_held_out, **kw)
+            for year in sorted(set(measured) & set(simulated)):
+                value, sims = float(measured[year][0]), simulated[year]
+                lower, upper = central_range(sims, level)
+                median = float(np.median(sims))
+                rows.append({"fold": r.label, "year": year, "period": period, "measured": value, "median": median,
+                             "level": level, "lower": float(lower), "upper": float(upper),
+                             "inside": bool(lower <= value <= upper), "deviation": value - median,
+                             "simulated_sd": float(np.std(sims, ddof=1)),
+                             "season_months": " ".join(map(str, season_months)) if months else "all"})
+    columns = ["fold", "year", "period", "measured", "median", "level", "lower", "upper", "inside", "deviation",
+               "simulated_sd", "season_months"]
+    per_year = pd.DataFrame(rows, columns=columns)
+    corrected = []
+    for r in per_year.itertuples():
+        others = per_year[(per_year.period == r.period) & (per_year.fold != r.fold)].deviation
+        if len(others) < MIN_DEVIATIONS:
+            corrected.append((np.nan, np.nan, None))
+            continue
+        lo, hi = held_out_range(r.median, others, level, lower=floors[r.fold])
+        corrected.append((float(lo), float(hi), bool(lo <= r.measured <= hi)))
+    for i, name in enumerate(("corrected_lower", "corrected_upper", "inside_corrected")):
+        per_year[name] = pd.Series([c[i] for c in corrected], dtype=object if i == 2 else np.float64)
+    summary = []
+    for period in LONG_MEANS:
+        sub = per_year[per_year.period == period]
+        judged = sub.inside_corrected.dropna().astype(bool)
+        summary.append({"period": period, "n_years": len(sub), "level": level,
+                        "share_inside": float(sub.inside.astype(bool).mean()) if len(sub) else np.nan,
+                        "share_inside_corrected": float(judged.mean()) if len(judged) else np.nan,
+                        "mean_deviation": float(sub.deviation.mean()) if len(sub) else np.nan,
+                        "sd_deviation": float(sub.deviation.std(ddof=1)) if len(sub) > 1 else np.nan,
+                        "simulated_sd": float(np.sqrt(np.mean(sub.simulated_sd ** 2))) if len(sub) else np.nan})
+    return per_year, pd.DataFrame(summary)
+
+
 def check_yearly_statistics(results: list[FoldResult], threshold: Optional[float] = None,
                             season_months: Optional[list] = None, noise_model: str = "ar1",
                             level: float = 90.0, n_simulations: int = CHECK_SIMULATIONS,

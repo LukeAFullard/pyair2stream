@@ -90,6 +90,27 @@ def write_conformal_margins(data: CommonData, folds, level: float) -> None:
               f"{r['margin']:+.2f} degC; inside {r['inside_before']:.1%} without, {r['inside_after']:.1%} with")
 
 
+def write_long_means_check(data: CommonData, folds, level: float, noise_model: str) -> None:
+    """Write cv_long_means.csv and cv_long_means_summary.csv: did the ranges of each season's and each
+    year's mean hold in the held-out years (docs/METHODS.md §11)?"""
+    from .cross_validation import check_long_means
+    per_year, summary = check_long_means(folds, season_months=data.cross_validation.season_months,
+                                         noise_model=noise_model, level=level, seed=data.random_seed)
+    if per_year.empty:
+        print("Season and yearly means: no held-out year had enough measured days.")
+        return
+    per_year.to_csv(os.path.join(data.folder, "cv_long_means.csv"), index=False)
+    summary.to_csv(os.path.join(data.folder, "cv_long_means_summary.csv"), index=False)
+    print(f"Season and yearly means in the held-out years ({level:g}% range; corrected: scenario.correct_mean, from the "
+          "other years only):")
+    for r in summary[summary.n_years > 0].to_dict("records"):
+        corrected = ("too few years to correct" if np.isnan(r["share_inside_corrected"])
+                     else f"{r['share_inside_corrected']:.0%} corrected")
+        print(f"  {r['period']}: {r['n_years']} years; inside {r['share_inside']:.0%} as simulated, {corrected}; "
+              f"measured minus simulated {r['mean_deviation']:+.2f} degC, SD {r['sd_deviation']:.2f} "
+              f"(error model: {r['simulated_sd']:.2f})")
+
+
 def write_yearly_statistics_check(data: CommonData, folds) -> None:
     """Write cv_yearly_statistics.csv and cv_yearly_statistics_summary.csv: did the predicted
     ranges of yearly statistics hold in the held-out years (docs/METHODS.md §11)?"""
@@ -106,6 +127,7 @@ def write_yearly_statistics_check(data: CommonData, folds) -> None:
     for r in coverage.to_dict("records"):
         print(f"  {r['level']:g}% interval: days {r['daily inside']:.1%}, 7-day means {r['7-day inside']:.1%}")
     write_conformal_margins(data, folds, level)
+    write_long_means_check(data, folds, level, options.get('noise_model', DEFAULT_NOISE_MODEL))
     per_year, summary = check_yearly_statistics(
         folds, threshold=cv.threshold, season_months=cv.season_months,
         noise_model=options.get('noise_model', DEFAULT_NOISE_MODEL), level=level, seed=data.random_seed)
