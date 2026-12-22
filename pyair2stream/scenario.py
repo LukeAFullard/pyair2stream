@@ -476,7 +476,7 @@ def season_means(ensemble: np.ndarray, dates, months=None, years=None, min_share
         # The days the season should have, whether or not the dates cover them.
         day = idx[np.flatnonzero(labels == year)[0]]
         begin = pd.Timestamp(day.year - int((day.month, day.day) < start), *start)
-        whole = pd.date_range(begin, begin + pd.DateOffset(years=1), inclusive="left")
+        whole = pd.date_range(begin, begin + pd.DateOffset(years=1) - pd.Timedelta(days=1))
         need = len(whole) if months is None else int(np.isin(whole.month, months).sum())
         ok = np.isfinite(x)
         if ok.sum(axis=1).min() < max(1.0, min_share * need - 1e-9):
