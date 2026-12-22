@@ -28,7 +28,10 @@ import yaml
 # settings they were fitted with. Set them in the Model's settings, not in a step's `changes`.
 SHARED_SETTINGS = ("station_name", "water_station", "series", "time_resolution", "version", "integrator",
                    "Tice_cover", "min_theta_floor", "calendar", "drop_29_february", "Qmedia")
-SHARED_UNCERTAINTY = ("noise_model", "rho_timescale", "ar1_rho", "residual_sigma", "likelihood")
+SHARED_UNCERTAINTY = ("noise_model", "rho_timescale", "ar1_rho", "likelihood")
+SHARED_FORWARD = ("residual_sigma",)
+# Forward options that predict() sets from the Model's own steps and its arguments.
+STEP_FORWARD = ("enable_prediction_intervals", "mcmc_chain_path", "reuse_sample_indices_from", "conformal_margins")
 CALIBRATION_MODES = ("DE", "PSO", "LATHYP")
 RESERVED_NAMES = ("calibration", "check", "inputs", "calibration_data", "validation_data")
 
@@ -120,7 +123,7 @@ class Model:
         return result
 
     def predict(self, data, name: str = "prediction", paired_with=None, conformal=False,
-                intervals: Optional[bool] = None, n_samples: int = 1000, save_ensemble: bool = True,
+                intervals: Optional[bool] = None, n_samples: Optional[int] = None, save_ensemble: bool = True,
                 changes: Optional[dict] = None):
         """
         Simulate `data` (a file or a DataFrame: Date, T_air, Discharge, and T_water where it
@@ -129,8 +132,9 @@ class Model:
         intervals : bool, optional
             Prediction intervals from the calibration's MCMC sample (default: when the
             calibration has one). Without, the best fit only.
-        n_samples : int
-            Parameter sets drawn from the sample (with intervals).
+        n_samples : int, optional
+            Parameter sets drawn from the sample, with intervals (default: `n_samples` of the
+            settings' `forward_options`, else 1000).
         save_ensemble : bool
             Keep every simulated series (`ensemble`, `difference`; 7-day and 30-day means).
         paired_with : str or RunResult, optional
@@ -158,20 +162,26 @@ class Model:
             raise ValueError(f"{cal} holds no MCMC sample: calibrate with uncertainty=True for intervals, "
                              "or predict with intervals=False")
         cfg = self._base(drop=("cross_validation", "sensitivity_analysis", "parameter_bounds",
-                               "objective_function", "optimization", "run_mode"))
+                               "objective_function", "optimization", "run_mode", "forward_options"))
         cfg["run_mode"] = "FORWARD"
         cfg["paths"] = {"input_data": self._file(data, name), "calibration_metadata": meta_file}
         if intervals:
             options = cfg.setdefault("uncertainty_options", {})
             options["save_ensemble"] = bool(save_ensemble)
-            forward = {"enable_prediction_intervals": True, "mcmc_chain_path": _one(chains, cal, "MCMC sample")}
+            # The settings' own forward_options (e.g. residual_sigma), except the files, which come
+            # from this Model's steps.
+            forward = {k: copy.deepcopy(v) for k, v in (self.settings.get("forward_options") or {}).items()
+                       if k not in STEP_FORWARD}
+            forward.update(enable_prediction_intervals=True, mcmc_chain_path=_one(chains, cal, "MCMC sample"))
             if paired_with is not None:
                 forward["reuse_sample_indices_from"] = _one(
                     _find(self._prediction_dir(paired_with), "Forward_Prediction_Ensemble_*_meta.json"),
                     self._prediction_dir(paired_with), "record of the parameter sets used")
+                forward.pop("n_samples", None)
+                forward.pop("random_seed", None)
             else:
-                forward["n_samples"] = int(n_samples)
-                if self.settings.get("random_seed") is not None:
+                forward["n_samples"] = int(n_samples or forward.get("n_samples") or 1000)
+                if forward.get("random_seed") is None and self.settings.get("random_seed") is not None:
                     forward["random_seed"] = self.settings["random_seed"]
             if conformal:
                 forward["conformal_margins"] = conformal if isinstance(conformal, str) else self._margins_file()
@@ -325,6 +335,8 @@ def _refuse_shared(changes):
     shared = [k for k in SHARED_SETTINGS if k in changes]
     shared += [f"uncertainty_options.{k}" for k in SHARED_UNCERTAINTY
                if k in (changes.get("uncertainty_options") or {})]
+    shared += [f"forward_options.{k}" for k in SHARED_FORWARD
+               if k in (changes.get("forward_options") or {})]
     shared += [f"paths.{k}" for k in (changes.get("paths") or {})]
     if shared:
         raise ValueError(f"{', '.join(shared)} must be the same in every step (or are set by the Model): "

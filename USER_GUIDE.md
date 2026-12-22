@@ -451,9 +451,9 @@ diff = m.difference("drier", "baseline")                        # the change, si
 - **A record of every step.** Each step writes its settings to
   `output/<step>.yaml` and runs from that file, so
   `pyair2stream --config output/check.yaml` repeats it.
-- **Settings stay consistent.** Those the parameters depend on, such as the
-  version, cannot be changed in a single step. Anything else can, with
-  `changes={...}`, for example
+- **Settings stay consistent.** The error model (including `residual_sigma`) and the
+  settings the parameters depend on, such as the version, cannot be changed in a single
+  step. Anything else can, with `changes={...}`, for example
   `m.predict(..., changes={"forward_options": {"n_samples": 500}})`.
 - **Pick up earlier work** with `m.use_calibration("output/calibration")`,
   `m.use_check("output/check")` and

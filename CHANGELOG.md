@@ -61,6 +61,9 @@ The full reasoning behind older entries is in the git history of this file.
   the stretch.
 - **`scored_error_variance_factor`** no longer divides by zero when ρ is close to 0 with
   weekly or monthly scoring.
+- **`Model` and `forward_options`.** `forward_options.residual_sigma` can no longer be
+  changed in a single step (`changes`), as was intended, and the `forward_options` of the
+  Model's own settings now reach every `predict`. Before, they were dropped silently.
 - **DE-MCMC says so when `uncertainty_options.ar1_rho` is set.** That setting applies
   only to FORWARD runs, and was ignored silently.
 - **Oldest accepted dependencies** are now numpy 1.21 and matplotlib 3.5. The versions
