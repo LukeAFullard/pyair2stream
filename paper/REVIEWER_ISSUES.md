@@ -116,6 +116,15 @@ V18; the spread between rivers is not, and the margins, learned on earlier
 years, do not lift rivers whose later years shift. Report the run as
 exploratory (no criteria fixed in advance).
 
+**10b. "Whole years are off by more than an AR(1) allows."**
+Evidence: V18 and V20 part C (43 of 160 and 31 of 260 held-out yearly means beyond two
+standard deviations); V21: 90% ranges of season and yearly means held in 79% and 74% of
+held-out years as simulated, 90% with `scenario.correct_mean`; in later years 87% and 84%,
+and 96%. V21 fails its criterion (85–95%) by being slightly too wide.
+Answer: say that ranges of means over more than about a month come from the held-out years
+and not from the error model. V21's criteria were committed (b9611dd) before its full run;
+the approach itself was chosen knowing V18's yearly errors.
+
 **11. "Who chose the pass criteria?"**
 Evidence: V20's criteria (V19's) were fixed before any model was run on its 30
 rivers (`CHANGELOG.md`, Unreleased).
@@ -211,6 +220,8 @@ Answer: as in the Discussion prompt.
 - Rerun `validation/run_all.py` (4 to 5 hours) on the release submitted. Known change since
   156559e: V18's 80% range of corrected day counts goes from 65.2% to 64.4% (counts are now
   kept at or above zero); its result does not change.
+- Add V21 (season and yearly means) to the table of checks and to the results; both files
+  still describe 20 checks.
 - Turn the `\prompt{}` blocks of both files into text.
 - Figures: `main.tex` (4 figures) and `supplement.tex` (11) include the
   copies in `paper/figures/`. After any rerun,

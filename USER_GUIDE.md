@@ -908,9 +908,9 @@ measured value in 73–92% of years without it and 85–94% with it
 
 Some whole years run warmer or colder than the model, by more than its simulations
 allow for. A range for a summer mean or a yearly mean taken straight from the
-simulations is therefore **too narrow**. In British Columbia, 43 of 160 hidden years were
-off by more than twice what the simulations allow, where about 8 would be expected
-([V18](validation/REPORT.md#v18)). Take the range from the hidden years of a [cross-validation](#13-cross-validation) instead, run
+simulations is therefore **too narrow**: over the rivers of three regions, such 90% ranges
+held in only 74–79% of hidden years, against 90% for the range below
+([V21](validation/REPORT.md#v21)). Take the range from the hidden years of a [cross-validation](#13-cross-validation) instead, run
 with the `season_months` of your question:
 
 ```python

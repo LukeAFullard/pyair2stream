@@ -5,10 +5,10 @@ how far its predictions and uncertainty ranges can be trusted. It is written for
 The details are in the [full report](REPORT.md) and in one report per check in
 [reports/](reports/).
 
-There are 20 checks, V1 to V20. Each one states its question, method and pass criteria
+There are 21 checks, V1 to V21. Each one states its question, method and pass criteria
 before its result, and runs the package as a user would.
 
-**Contents:** [In brief](#in-brief) · [Where it falls short](#where-it-falls-short) · [What was found](#what-was-found) · [All 20 checks](#all-20-checks) · [Running the suite](#running-the-suite) · [Data](#data)
+**Contents:** [In brief](#in-brief) · [Where it falls short](#where-it-falls-short) · [What was found](#what-was-found) · [All 21 checks](#all-21-checks) · [Running the suite](#running-the-suite) · [Data](#data)
 
 ## In brief
 
@@ -24,7 +24,7 @@ before its result, and runs the package as a user would.
 
 ## Where it falls short
 
-Five checks miss at least one of their criteria. This is what that means for you:
+Six checks miss at least one of their criteria. This is what that means for you:
 
 | Check | What was missed | What to do |
 |---|---|---|
@@ -33,6 +33,7 @@ Five checks miss at least one of their criteria. This is what that means for you
 | [V10](REPORT.md#v10) | On the Rhône, whose summer temperature depends on flow, version 5 did not beat simple alternatives. One of its uncertainty runs did not converge. | Use version 7 or 8 where flow matters. |
 | [V14](REPORT.md#v14) | On the hottest days of the Swiss rivers, version 5's 90% ranges held on only 83–84% of days. Version 8's held on 91%. | Use version 8 for questions about hot days. |
 | [V18](REPORT.md#v18) | In British Columbia, 90% ranges held on 85% of 30-day means in later years and 82% in held-out years, and 95% ranges on 92% of days. Corrected 90% ranges held for the highest daily mean in 81% of years, and for days above a threshold in 76%. | Use the conformal margins for ranges. Treat the single hottest day and counts of warm days with caution. |
+| [V21](REPORT.md#v21) | In later years, corrected 90% ranges for the mean of a season or a year held in 96% of cases, just above the accepted 95%: they are slightly too wide. | Use them all the same. Ranges taken straight from the simulations are too narrow (74–87%). |
 
 Other limits seen in the checks:
 
@@ -112,6 +113,14 @@ intervals in brackets):
 - **The test itself is fair** (V12). Hiding a year's air temperature and flow as well as
   its water temperature changed no year's error by more than 0.01 °C.
 
+### Means of whole seasons and years
+
+Whole years run warmer or colder than the model, by more than its simulations allow. Over
+the rivers of all three regions, 90% ranges taken straight from the simulations held in
+79% of held-out years for the mean of the warmest four months and 74% for the yearly mean.
+[Ranges from the held-out years](../docs/UNCERTAINTY.md#7-weekly-means-yearly-peaks-days-above-a-limit)
+held in 90% of both. In later years the shares were 87% and 84%, and 96% of both (V21).
+
 ### Yearly peaks and probabilities
 
 - The model can be consistently too warm or too cool on the hottest days. Uncorrected
@@ -126,10 +135,10 @@ intervals in brackets):
 With default settings, on every CAMELS-CH river with at least 3 complete years, the
 median error in held-out years was 0.87 °C, and 90% ranges held on 87.5% of days
 (85.7–89.2%), with or without margins. On 33 rivers they held on less than 88%. No
-criteria were fixed in advance, so this is not one of the 20 checks. See
+criteria were fixed in advance, so this is not one of the 21 checks. See
 [reports/CAMELS_CH.md](reports/CAMELS_CH.md).
 
-## All 20 checks
+## All 21 checks
 
 | Check | Question | Result |
 |---|---|---|
@@ -153,6 +162,7 @@ criteria were fixed in advance, so this is not one of the 20 checks. See
 | [V18](REPORT.md#v18) | Do the ranges hold on 23 rivers not used to develop the error model? | **fail** |
 | [V19](REPORT.md#v19) | Do the conformal margins fix ranges that are too narrow, without spoiling good ones? | pass |
 | [V20](REPORT.md#v20) | Does the frozen method hold on 30 new rivers, with criteria fixed in advance? | pass |
+| [V21](REPORT.md#v21) | Do ranges for the mean of a whole season or year hold? | **fail** |
 
 ## Running the suite
 
@@ -184,8 +194,8 @@ python validation/run_all.py --only V2 V6
 - **`--only`** keeps the other checks' earlier reports. `REPORT.md` says which run each
   comes from.
 - **Run times.** V18 takes about 1 hour 25 minutes, V4 about 50 minutes, V15 and V2
-  about 40 minutes each, V20 about half an hour, V9 and V12 about a quarter of an hour
-  each, and the others under 10 minutes. V19 takes 4 minutes after V18; on its own it
+  about 40 minutes each, V20 about half an hour, V9, V12 and V21 about a quarter of an
+  hour each, and the others under 10 minutes. V19 takes 4 minutes after V18; on its own it
   repeats V18's runs. V15 and V18 save each station's results as they go, and resume if
   stopped, provided the code has not changed.
 
@@ -211,7 +221,7 @@ the clock. A rerun of the full suite reproduced every other table exactly.
 | Rivers | Used by | Source |
 |---|---|---|
 | [3 in Switzerland](../data/switzerland/README.md) | most checks | distributed with the original air2stream, with the published parameters and errors |
-| [23 in British Columbia](../data/british_columbia/README.md) | V15, V17, V18, V19 | Callahan and Moore (2025), https://doi.org/10.5281/zenodo.14502248, CC BY 4.0 |
-| [30 in the north-eastern United States](../data/usa_northeast/README.md) | V20 | USGS National Water Information System and Daymet, chosen by the rule in `download.py` |
+| [23 in British Columbia](../data/british_columbia/README.md) | V15, V17, V18, V19, V21 | Callahan and Moore (2025), https://doi.org/10.5281/zenodo.14502248, CC BY 4.0 |
+| [30 in the north-eastern United States](../data/usa_northeast/README.md) | V20, V21 | USGS National Water Information System and Daymet, chosen by the rule in `download.py` |
 
 Each folder's README gives the sources, periods and licence.

@@ -703,7 +703,17 @@ uncertain parameters under conditions unlike those of calibration.
 *Evidence.* The mean error of a held-out year was more than two standard deviations of the
 error model in 43 of 160 years in British Columbia (V18) and 31 of 260 in the
 north-eastern United States (V20), where about 5% would be expected. The corrected range is
-tested by check V21 (`validation/v21_long_means.py`), whose result is not yet available.
+tested on rivers of all three regions, with criteria fixed before the check was run (V21):
+
+| 90% range contained the measured mean | Season, as simulated | Season, corrected | Year, as simulated | Year, corrected |
+|---|---|---|---|---|
+| held-out years (397–419 river-years) | 79% | 90% | 74% | 90% |
+| later years (134–140 river-years) | 87% | 96% | 84% | 96% |
+
+V21 misses its criterion (85–95%) by less than one point: in later years the corrected
+ranges were slightly too wide (95.7% and 95.5%). The method was not adjusted afterwards.
+The corrected ranges are 1.6–1.8 times as wide as those of the simulations. The figures as
+simulated leave out parameter uncertainty, which would raise them slightly.
 
 ### Widening intervals: conformal margins
 
@@ -868,7 +878,7 @@ one-sided.
 commit (`git rev-parse HEAD`), the package versions (`pip freeze`), and the output
 folder.
 
-**Evidence.** [validation/README.md](../validation/README.md) summarises the 20 checks,
+**Evidence.** [validation/README.md](../validation/README.md) summarises the 21 checks,
 including the five (V5, V9, V10, V14 and V18) that do not meet all their criteria.
 Errors found in published studies are documented in
 [PUBLISHED_RESULTS.md](PUBLISHED_RESULTS.md).

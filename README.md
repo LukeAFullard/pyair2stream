@@ -127,7 +127,7 @@ which covers 81 Swiss rivers.
 
 ## How well does it work?
 
-A suite of 20 checks tests the software and the model on real rivers in Switzerland,
+A suite of 21 checks tests the software and the model on real rivers in Switzerland,
 British Columbia and the north-eastern United States.
 
 | Question | Result |
@@ -149,7 +149,7 @@ British Columbia and the north-eastern United States.
 - Errors are largest just below large lakes, which the model does not represent.
 - Results vary between rivers, so check the model at your own site.
 
-Five of the 20 checks miss at least one of their targets. The [validation
+Six of the 21 checks miss at least one of their targets. The [validation
 page](https://github.com/LukeAFullard/pyair2stream/blob/main/validation/README.md) says
 which, and what that means for you.
 

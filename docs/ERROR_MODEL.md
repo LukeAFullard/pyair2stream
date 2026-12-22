@@ -428,6 +428,15 @@ It remains the natural refinement.
 Adjusting the posterior towards the sandwich covariance would do this (Ribatet et al.,
 2012). It is not implemented. Predictions are not affected.
 
+**"Errors shift from year to year, which no AR(1) shows."** True, and it matters for the
+mean of a season or a year. In V21 the held-out errors of such means were 1.1 to 1.7 times
+as large as the error model gives. Ranges of these means are therefore not taken from the
+simulations but from the held-out years' own errors, with the prediction interval of a
+normal sample ([METHODS §13](METHODS.md#the-mean-of-a-season-or-a-year)). Its 90% ranges
+held in 90% of held-out years. In later years they held in 96%, above V21's upper limit of
+95%, so they err on the wide side. The approach was chosen knowing V18's yearly errors in
+British Columbia; its criteria were committed before V21 was run.
+
 **"A block bootstrap would need no error model."** It needs a block length, which is the
 same kind of choice (Künsch, 1989). Long blocks leave few independent blocks in a few
 years of data, and resampling cannot produce errors larger than those already seen. It
@@ -476,6 +485,7 @@ asks much the same (Jakeman et al., 2006; Refsgaard et al., 2007; US EPA, 2009).
 | Jackknife parameter intervals | Künsch (1989); Efron and Tibshirani (1993) | – | V4, V12 |
 | Correction of yearly statistics | Glahn and Lowry (1972); Gneiting et al. (2005) | a shift with its own uncertainty, from held-out years | V9, V11 |
 | Paired scenarios | common random numbers (Law, 2015) | – | V8 |
+| Range of a season's or a year's mean | the prediction interval for a normal sample | held-out years' errors as the sample | V21 |
 | Conformal margins (optional) | Vovk et al. (2005); Lei et al. (2018); Romano et al. (2019); Oliveira et al. (2024) | whole years as the units | V19, V20 |
 
 Full references are in [METHODS §18](METHODS.md#18-references). The numbers in sections

@@ -240,10 +240,17 @@ therefore too narrow if you take them from the simulations. Use what the hidden 
 instead: how far off the model's summer (or yearly) means were in years it was not fitted
 to. `scenario.correct_mean` turns those errors into a range for a new year.
 
-In British Columbia, 43 of 160 hidden years were off by more than twice what the
-simulations allow, where about 8 would be expected
-([V18](../validation/REPORT.md#v18)). A test of the new range on 56 rivers (V21) is under
-way.
+| 90% ranges contained the measured mean | Summer, as simulated | Summer, from hidden years | Year, as simulated | Year, from hidden years |
+|---|---|---|---|---|
+| in hidden years | 79% | 90% | 74% | 90% |
+| in later years | 87% | 96% | 84% | 96% |
+
+*Over 50 rivers in three regions ([V21](../validation/REPORT.md#v21)). "Summer" is the four
+warmest months.*
+
+The range from the hidden years is wider, typically 1.4 °C instead of 0.8 °C for a yearly
+mean, and in later years it was even a little wider than needed. It assumes that new years
+are off by about as much as the hidden ones were.
 
 The [User Guide](../USER_GUIDE.md#weekly-means-yearly-peaks-and-counts-of-days)
 has the code. If your standard defines its statistic differently, for example with
@@ -452,7 +459,7 @@ result. Here is what you can answer.
 
 | They ask | You can answer |
 |---|---|
-| Has the method been tested? | Yes. A [validation suite](../validation/README.md) of 20 checks covers the software and its ranges on real rivers in three regions. Failures are reported. |
+| Has the method been tested? | Yes. A [validation suite](../validation/README.md) of 21 checks covers the software and its ranges on real rivers in three regions. Failures are reported. |
 | How often is it wrong? | The coverage of its ranges is known for those rivers ([section 13](#13-90-95-or-99)), and for yours through cross-validation. |
 | Is it based on accepted methods? | Mostly. Each part has a published basis. Three approximations are pyair2stream's own: how persistence is measured, how it enters the parameter ranges, and the correction of yearly statistics. They are [documented](ERROR_MODEL.md) and tested. |
 | Can it be repeated? | Yes, exactly, given the settings file with `random_seed`, the input files and the software version. |

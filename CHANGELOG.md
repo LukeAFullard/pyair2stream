@@ -31,7 +31,9 @@ The full reasoning behind older entries is in the git history of this file.
   `scenario.correct_mean`, and the cross-validation files `cv_long_means*.csv`. Such ranges
   were too narrow when taken from the simulations, because whole years run warmer or colder
   than the error model allows. `scenario.aggregate` now says so for means over more than
-  about a month.
+  about a month. **Validation V21** tests it: such 90% ranges held in 90% of held-out
+  years (74–79% as simulated), and in 96% of later years. That is just above the accepted
+  95%, so V21 is reported as failed: the ranges are slightly too wide.
 
 ### Changed
 
@@ -47,7 +49,7 @@ The full reasoning behind older entries is in the git history of this file.
   `min_train_years`, or years with too few measurements) were slightly too small. They
   widen by up to 6% in the validation. Nothing changes when every year is held out, the
   default.
-- **Validation:** all 20 checks now come from one full run at one commit. V4 passes,
+- **Validation:** V1 to V20 come from one full run at one commit. V4 passes,
   because its synthetic measurements are now kept at or above 0 °C, as real water is.
 
 ### Fixed
