@@ -429,7 +429,9 @@ a tighter check.}
 
 \prompt{Present it as a chain: error model, then parameter uncertainty, then
 prediction intervals. Sect.~\ref{sec:cv} checks the chain on held-out years.
-Source: \repo{docs/METHODS.md} §12--§13 and \repo{docs/UNCERTAINTY.md}.}
+Source: \repo{docs/METHODS.md} §12--§13; the reasons for the error model and the
+evidence are in \repo{docs/ERROR\_MODEL.md}, a plain-language account in
+\repo{docs/UNCERTAINTY.md}.}
 
 \subsection{Error model and likelihood}
 \prompt{Model errors persist from day to day, so treating them as independent
@@ -699,7 +701,7 @@ it is that the 7-day mean of the Mentue exceeded \SI{20}{\celsius} in
 2010--2012. Uncorrected and corrected probabilities: \fact{0.92 / 0.54, 0.77 /
 0.35, 0.53 / 0.15}; the Brier score falls from \fact{0.29 to 0.12}
 (\repo{examples/03\_compliance/README.md}; \repo{docs/UNCERTAINTY.md}
-§16). Optionally, add example 08 (air $+2\,^\circ$C, 20\% less summer flow) to
+§9 and §15). Optionally, add example 08 (air $+2\,^\circ$C, 20\% less summer flow) to
 show paired scenarios. Show the three \texttt{Model} calls (listing below).}
 
 \begin{verbatim}

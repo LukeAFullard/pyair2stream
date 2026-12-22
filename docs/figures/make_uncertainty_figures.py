@@ -1,5 +1,5 @@
 """
-Draw the figures of docs/UNCERTAINTY.md.
+Draw the figures of docs/UNCERTAINTY.md and docs/ERROR_MODEL.md.
 
     python docs/figures/make_uncertainty_figures.py          # every figure
     python docs/figures/make_uncertainty_figures.py --rho    # only those of the weekly rho (U15-U19)

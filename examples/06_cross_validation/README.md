@@ -1,34 +1,19 @@
-# 06 Cross-validation: is the model stable from year to year?
+# 06 Cross-validation: is every year predicted well?
 
-**Questions:**
+**Questions and answers:**
 
-- Does the model predict every year well, or only some?
-- Does calibration find the same parameter values, whichever years it is
-  given? How precisely do the data fix them?
-- Is the full model (version 8) worth its extra parameters, compared with
-  version 5?
+| Question | Answer for the Mentue |
+|---|---|
+| Does the model predict every year well, or only some? | Every year, to within 0.9 °C. 2007 is the hardest. |
+| Is the full model (version 8) worth its extra parameters? | Slightly: 0.66 °C against 0.69 °C for version 5. It is needed for questions about flow. |
+| How firmly do the data fix the parameters? | Some firmly, some loosely, and `a4` not at all. |
+| Which parameters matter most? | `a3` and `a2`: how fast and how strongly the water follows the air. |
 
-Cross-validation answers these with the data you have. It hides one year,
-calibrates on the others, and predicts the hidden year. Then it repeats this
-for each year. Each of these calibrations, with one year hidden, is called a
-**fold**.
-
-**The uncertainty methods, and why.** This example uses two:
-
-- **Cross-validation** for the predictions. Each year is predicted from a
-  calibration that never saw its water temperatures (its air temperature and
-  discharge, the model's inputs, are kept). So the error on the hidden years
-  is an honest measure of how well the model predicts a year it was not
-  fitted to.
-- **The jackknife** for the parameters. The folds share most of their years,
-  so the spread of their parameters is far too small to be an uncertainty. The
-  jackknife scales it up to account for that overlap, and gives approximate
-  90% confidence intervals for the parameters.
-
-Neither gives a prediction interval. For that, use DE-MCMC and a `FORWARD` run
-(example [02](../02_uncertainty/README.md)).
-[docs/UNCERTAINTY.md](../../docs/UNCERTAINTY.md) explains cross-validation in
-§8 and the jackknife in §11.
+**How it works.** Cross-validation hides one year, calibrates on the others, and
+predicts the hidden year. It repeats this for every year. Each calibration is called a
+**fold**. Because each year is predicted without its own water temperatures, the errors
+are an honest measure of how well the model predicts a new year. ([More in plain
+language.](../../docs/UNCERTAINTY.md#8-testing-on-hidden-years-cross-validation))
 
 ## Run it
 
@@ -36,21 +21,8 @@ Neither gives a prediction interval. For that, use DE-MCMC and a `FORWARD` run
 python examples/06_cross_validation/run.py
 ```
 
-It takes about three minutes. It runs [`version5.yaml`](version5.yaml)
-and [`version8.yaml`](version8.yaml) with `pyair2stream.run`, then the
-sensitivity analysis at the end of this page:
-
-```python
-import pyair2stream
-
-for v in (5, 8):
-    result = pyair2stream.run(f"examples/06_cross_validation/version{v}.yaml")
-    result.scores["cross-validation"]     # all held-out days together: NSE, KGE, RMSE
-```
-
-[`version5.yaml`](version5.yaml) and [`version8.yaml`](version8.yaml) are
-ordinary DE settings files for the Mentue's 2002–2009 record, with a
-`cross_validation` block:
+This takes about three minutes. The settings files [`version5.yaml`](version5.yaml) and
+[`version8.yaml`](version8.yaml) are ordinary calibrations with one extra block:
 
 ```yaml
 cross_validation:
@@ -58,33 +30,28 @@ cross_validation:
   unit: "year"             # hide one calendar year at a time: each of 2002-2009 in turn
 ```
 
-Every year is hidden in turn, the first one included: the model does not need
-earlier data to start from.
+```python
+import pyair2stream
 
-They also set `Qmedia`, the mean discharge of 2002–2009. Then every fold scales
-discharge the same way. Otherwise, version 8's parameters would also move with
-each fold's own mean discharge.
+for v in (5, 8):
+    result = pyair2stream.run(f"examples/06_cross_validation/version{v}.yaml")
+    result.scores["cross-validation"]     # all hidden days together: NSE, KGE, RMSE
+```
 
-Each run writes:
+They also fix `Qmedia`, the mean flow of 2002–2009, so that every fold scales flow in
+the same way.
 
-- **`cv_results.csv`**: one row per hidden year, with its scores (NSE and KGE,
-  where 1 is perfect, and RMSE, the typical daily error) and the parameters
-  fitted without it. Then the mean, the standard deviation,
-  the scores over all hidden days together (`pooled`), and 90% confidence
-  intervals for the parameters (`jackknife_90_lower`, `jackknife_90_upper`).
-- **`cv_bias_by_month.png`** (and `.csv`): the mean error in each month over
-  the hidden years, with 95% intervals. Here, no month's interval excludes
-  zero for version 8. A version that does not suit a river shows a seasonal
-  pattern instead. On the Rhône, version 5 was too warm every summer, and too
-  cool in spring and autumn.
-- **`cv_yearly_statistics.csv`** (and `_summary.csv`): a check of each year's
-  highest daily mean, highest 7-day mean and number of days above a threshold.
-  Example [03](../03_compliance/README.md) uses it to check and correct the
-  probability that a limit was exceeded.
+Each run writes, among others:
 
-## Results
+| File | What it holds |
+|---|---|
+| `cv_results.csv` | one row per hidden year, with scores and parameters; then the scores of all hidden days together (`pooled`) and the parameters' 90% intervals (`jackknife_90_lower`, `_upper`) |
+| `cv_bias_by_month.png`, `.csv` | the average error in each month |
+| `cv_yearly_statistics.csv` | a check of each year's peaks and days above a threshold, used in [example 03](../03_compliance/README.md) |
 
-| Year held out | RMSE, version 5 | RMSE, version 8 |
+## Is every year predicted well?
+
+| Year hidden | RMSE, version 5 | RMSE, version 8 |
 |---|---|---|
 | 2002 | 0.70 °C | 0.60 °C |
 | 2003 | 0.66 °C | 0.71 °C |
@@ -94,33 +61,29 @@ Each run writes:
 | 2007 | 0.83 °C | 0.89 °C |
 | 2008 | 0.64 °C | 0.56 °C |
 | 2009 | 0.69 °C | 0.67 °C |
-| all held-out days | 0.69 °C | 0.66 °C |
+| **all hidden days** | **0.69 °C** | **0.66 °C** |
 
 ![RMSE on each held-out year](figures/rmse_by_year.png)
 
-*Drawn with `pyair2stream.plots.cv_by_fold`. Each cross-validation run also
-draws its own, `cv_error_by_fold.png`. The dashed lines are the scores of all
-held-out days together.*
+*Drawn with `pyair2stream.plots.cv_by_fold`. The dashed lines are the scores of all
+hidden days together.*
 
-**Reading it.**
+- **When one year stands out, find out why** before relying on the model in similar
+  conditions. The Mentue's 2007 had the warmest April and May of the record, and a
+  summer flow about three times the usual.
+- **Version 8 is a little better overall,** and better in five of the eight years.
+  Version 5 does not use flow, so it cannot answer questions such as [example
+  04](../04_scenario/README.md)'s.
+- **Look at the average error by month too.** Here no month's interval excludes zero for
+  version 8. A version that does not suit a river shows a seasonal pattern: on the
+  Rhône, version 5 was too warm every summer and too cool in spring and autumn.
 
-- **Every year is predicted to within 0.9 °C.** 2007 is the hardest year for
-  both versions. When one year stands out like this, look at what was unusual
-  about it, before you rely on the model in similar conditions. In the Mentue's
-  data, 2007 had the warmest April and May of the record. Its summer discharge
-  was about three times the usual (a mean of 2.5, against 0.4–0.9 in the other
-  years).
-- **Version 8 is slightly better.** Its error over all held-out days is
-  0.66 °C, against 0.69 °C, and it is better in five of the eight years. The gain
-  is small. But version 5 does not use discharge, so it cannot be used for flow
-  scenarios such as example 04.
+## How firmly do the data fix the parameters?
 
-## Do the parameters come back the same?
+Each fold is a separate calibration, so cross-validation also shows how much the
+best-fit parameters move when the data change. For version 8:
 
-Each fold is a separate calibration. So cross-validation also shows how much
-the best-fit parameters move when the data change. For version 8:
-
-| Year held out | a1 | a2 | a3 | a4 | a5 | a6 | a7 | a8 |
+| Year hidden | a1 | a2 | a3 | a4 | a5 | a6 | a7 | a8 |
 |---|---|---|---|---|---|---|---|---|
 | 2002 | 0.912 | 0.635 | 0.750 | 0.107 | 2.288 | 1.545 | 0.601 | 0.241 |
 | 2003 | 0.925 | 0.677 | 0.795 | 0.096 | 2.689 | 1.764 | 0.602 | 0.282 |
@@ -135,131 +98,91 @@ the best-fit parameters move when the data change. For version 8:
 
 ![Parameters fitted without each year, and their 90% intervals](figures/parameters_by_fold.png)
 
-*Drawn with `pyair2stream.plots.cv_parameters`, with the two ratios added
-(`combinations=`). Each cross-validation run draws the same figure, without
-the ratios, as `cv_parameters_by_fold.png`. `a4` is not drawn: its interval
-includes zero, so a percentage of it means nothing.*
+*Each parameter as a percentage of its mean, with two ratios added
+(`plots.cv_parameters(..., combinations=...)`). `a4` is not drawn: its interval includes
+zero, so a percentage of it means nothing.*
 
-**Reading it.**
+- **Some parameters are fixed firmly.** `a7`, the timing of the yearly cycle, comes back
+  within ±1% every time, and `a1` to `a3` within ±5%.
+- **Others are looser.** `a5`, `a6` and `a8` move by up to 16%, most when the unusual
+  year 2007 is left out.
+- **The data do not fix `a4`.** Its interval includes zero, so this record cannot tell
+  whether flow changes how fast the river responds. Version 7 sets `a4` to zero.
+- **Parameters that trade off move together,** and their ratios are much steadier:
 
-- **Some parameters are fixed firmly, others loosely.** `a7`, the timing of
-  the seasonal term, comes back within ±1% every time. `a1` to `a3` come back
-  within ±5%. The discharge terms `a5`, `a6` and `a8` move by up to 16%. `a6`
-  moves most when 2007, the unusual year, is left out.
-- **The data do not fix `a4`.** It even changes sign (when 2009 is left out).
-  Its interval includes zero. So the data cannot tell whether discharge
-  changes the river's thermal inertia. Version 7 fixes `a4` at zero.
-- **Parameters that trade off move together.** `a2` and `a3` rise and fall
-  together (correlation 1.00 across the folds), and so do `a5` and `a8` (0.99). Their
-  ratios are much steadier than either parameter:
-  - `a2/a3` is how much the water warms per degree of air temperature. It
-    stays between 0.845 and 0.854. Its 90% interval is ±2%, against ±13–14% for
-    `a2` and `a3` themselves.
-  - `a5/a8` is the temperature the discharge terms pull the water towards. It
-    stays between 9.5 and 9.8 °C. Its interval is ±5%, against ±31–34% for
-    `a5` and `a8`.
+| Ratio | Meaning | Range over the folds | 90% interval |
+|---|---|---|---|
+| `a2/a3` | how much the water warms per degree of air temperature | 0.845 to 0.854 | ±2% (each alone: ±13–14%) |
+| `a5/a8` | the temperature that the flow terms pull the water towards | 9.5 to 9.8 °C | ±5% (each alone: ±31–34%) |
 
-  The data fix these combinations well. That is why the predictions change so
-  little when the individual values move.
+This is why the predictions change so little when single values move.
 
-`run.py` prints the same table for version 5, and the ranges of the ratios.
+### About the 90% intervals
 
-## From year-to-year changes to confidence intervals
+Do not use the spread between folds (the `std` row) as an uncertainty. It is far too
+small, because any two folds share six of their seven calibration years. The
+**jackknife** corrects for this, and gives the intervals in the last row, here 2.5 times
+wider than the spread would. ([How it
+works.](../../docs/UNCERTAINTY.md#11-how-well-are-the-parameters-known))
 
-The spread between folds (the `std` row) is far too small to use as an
-uncertainty. Any two folds share six of their seven calibration years, so they
-are bound to agree more closely than calibrations on different records would.
+- **They are approximate.** In a test with known parameters they contained the true
+  value 83–95% of the time. The MCMC ranges of example 02 did as well or better: 97% for
+  version 5 and 93% for version 8 ([V4](../../validation/REPORT.md#v4)).
+- **They describe years like those in the record.** Much lower summer flows, for
+  example, could need other values.
+- **Never combine the ends of several intervals,** such as a high `a5` with a low `a8`:
+  such combinations do not fit the data. For predictions with a range, use example 02.
 
-The jackknife corrects for this overlap. Here it widens the spread by a factor
-of 2.5. The result is the `jackknife_90` rows: approximate 90% confidence
-intervals for the value a calibration would find from a record of similar
-years. They are the bands in the figure.
-
-Keep in mind:
-
-- **They are approximate.** In a test with known parameters, these intervals
-  contained the true values 83–95% of the time, for every model version
-  ([validation V4](../../validation/REPORT.md#v4)). The MCMC parameter ranges
-  of example 02 did as well or better in that test (97% for version 5, 92% for
-  version 8).
-- **They describe years like those in the record.** Conditions the record does
-  not contain, such as much lower summer flows, can need different values.
-- **Each interval is for one parameter on its own.** Do not combine the ends of
-  several intervals, such as a high `a5` with a low `a8`. Because the
-  parameters trade off, such combinations do not fit the data. For predictions
-  with uncertainty, use the prediction intervals of example 02, which keep the
-  trade-offs.
-
-Piccolroaz et al. (2016) published version 8 parameters for the Mentue. Several
-of them lie outside these intervals (for example `a5` = 4.39). They are not at
-the best fit of these data ([validation V2](../../validation/REPORT.md#v2)).
-Instead, they lie further along the same ridge of almost equally good fits.
+Published parameters can lie outside these intervals. Several of version 8's published
+values for the Mentue do (for example `a5` = 4.39). They lie along the same valley of
+almost equally good fits, away from its lowest point
+([V2](../../validation/REPORT.md#v2)).
 
 ## Which parameters matter most?
 
-A sensitivity analysis answers a related question: which parameters change the
-simulated temperature most? [`sensitivity.yaml`](sensitivity.yaml) calibrates
-version 8 once on 2002–2009 and sets:
+A sensitivity analysis moves one parameter at a time and records how much the simulated
+temperature changes. [`sensitivity.yaml`](sensitivity.yaml) sets:
 
 ```yaml
 sensitivity_analysis: true
 sensitivity_perturbations: [1.0]          # move each parameter up and down by 1% ...
-sensitivity_perturbation_mode: "range"    # ... of its bound range, so parameters can be compared
+sensitivity_perturbation_mode: "range"    # ... of its allowed range, so that parameters can be compared
 ```
-
-It moves one parameter at a time, up and down, and reports the mean change in
-the simulated water temperature (`output/sensitivity/sensitivity_*.csv`):
 
 | Parameter | What it does | Change for 1% of its range |
 |---|---|---|
 | `a3` | how fast the water returns to balance | 1.05 °C |
 | `a2` | the effect of air temperature | 0.72 °C |
-| `a8` | the return to balance, scaled by discharge | 0.40 °C |
+| `a8` | the return to balance, scaled by flow | 0.40 °C |
 | `a1` | a constant heat input | 0.20 °C |
-| `a5` | a constant, scaled by discharge | 0.16 °C |
+| `a5` | a constant, scaled by flow | 0.16 °C |
 | `a7` | the timing of the yearly cycle | 0.05 °C |
 | `a6` | the size of the yearly cycle | 0.05 °C |
-| `a4` | the discharge exponent | 0.007 °C |
+| `a4` | the flow exponent | 0.007 °C |
 
 ![Mean change in simulated water temperature when each parameter moves by 1% of its range](figures/sensitivity.png)
 
-**Reading it.**
+- `a4` hardly changes the simulation, which is why the data cannot fix it.
+- The numbers are for small changes near the best fit, one parameter at a time. They
+  ignore trade-offs, and depend on the width of the allowed ranges.
+- A low sensitivity does not mean a poorly known parameter. `a7` changes little per 1%
+  of its range (3.7 days), yet the data fix it within ±1%.
 
-- `a3` and `a2` move the simulation most: how fast the water follows the air,
-  and how strongly.
-- `a4` hardly matters (0.007 °C). This matches the cross-validation above: the
-  data cannot fix `a4`, because it changes so little.
-- The numbers describe small changes near the best fit, one parameter at a
-  time. They ignore trade-offs (`a2` and `a3` move together), and they depend
-  on the width of the bounds.
-- A low sensitivity does not mean a poorly fixed parameter. `a7` changes the
-  simulation little per 1% of its range (3.7 days), yet the data fix it within
-  ±1%, because it shifts the whole yearly cycle.
+## What it means
 
-## What the results mean, and what they do not
+- **In a year like 2002–2009, expect a typical daily error of about 0.7 °C,** and up to
+  0.9 °C in an unusual year.
+- It does not show how the model does in conditions outside the record, such as a much
+  drier or warmer year, or with uncertain inputs.
+- Each year is predicted from later years as well as earlier ones. For predicting the
+  future, a test on later years only ([example 01](../01_quickstart/README.md)) is
+  stricter.
 
-- The held-out errors mean: in a year like 2002–2009, with measured air
-  temperature and discharge, expect a typical daily error of about 0.7 °C,
-  and up to 0.9 °C in an unusual year.
-- They do not show how the model does in conditions the record does not
-  contain (a much drier or warmer year), or with inputs that are themselves
-  uncertain (a climate scenario, a borrowed air-temperature record).
-- Each year is predicted from the other years, later ones included. For
-  predictions of the future, a test on later years only (example
-  [01](../01_quickstart/README.md)) is the stricter one.
-
-## When to use it
-
-Use cross-validation to:
-
-- choose a model version;
-- report how well the model predicts years it has not seen;
-- see how firmly the data fix each parameter.
-
-A single calibration/validation split (example 01) tests the model on only
-one set of years.
+**Use cross-validation to** choose a model version, report how well the model predicts
+unseen years, and see how firmly the data fix each parameter. A single split into
+calibration and validation tests only one set of years.
 
 ## Next
 
-Example [07](../07_preparing_data/README.md) shows how to prepare your own data
-from raw logger files.
+[Example 07](../07_preparing_data/README.md) shows how to prepare your own data from raw
+logger files.

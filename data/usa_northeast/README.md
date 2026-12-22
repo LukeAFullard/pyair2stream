@@ -1,65 +1,63 @@
 # North-eastern United States river data
 
-Daily air temperature, water temperature and discharge for 30 rivers of New
-England and the Mid-Atlantic, used by validation V20 (`validation/REPORT.md`):
-the one test of the final method on rivers that played no part in developing
-or correcting it.
+Daily air temperature, water temperature and discharge for 30 rivers of New England and
+the Mid-Atlantic. The validation suite uses them for its strongest test,
+[V20](../../validation/REPORT.md#v20): the final method, frozen, on rivers that played
+no part in developing or correcting it.
 
 ## How the stations were chosen
 
-By a fixed rule, written in [`download.py`](download.py) before any model was
-run on these data, so that the choice cannot depend on how well the model or
-its intervals do:
+By a fixed rule, written in [`download.py`](download.py) before any model was run on
+these data. So the choice cannot depend on how well the model does.
 
-1. every USGS stream gauge in hydrologic regions 01 (New England) and 02
-   (Mid-Atlantic) with daily mean water temperature and daily mean discharge;
+1. every USGS stream gauge in hydrologic regions 01 (New England) and 02 (Mid-Atlantic)
+   with daily mean water temperature and daily mean discharge;
 2. discharge given, and above zero, on every day from 2011 to 2023;
-3. at least 300 daily water temperatures in each of at least 5 of the
-   calibration years 2011–2020, and at least 300 in 2021–2023;
+3. at least 300 daily water temperatures in each of at least 5 of the calibration years
+   2011–2020, and at least 300 in 2021–2023;
 4. Daymet air temperature at the gauge;
-5. of the stations that qualify, 30 drawn at random (`numpy`
-   `default_rng(2026)`).
+5. of the stations that qualify, 30 drawn at random (`numpy` `default_rng(2026)`).
 
-Of 428 candidate gauges, 60 qualified (`candidates.csv` gives every gauge
-examined and the reason it was or was not selected). The rule is mechanical:
-it keeps urban, regulated and reservoir-fed sites (for example `01362230`, the
-outlet of the Shandaken diversion tunnel from the Schoharie Reservoir), as the
-Swiss and British Columbia data do.
+Of 428 candidate gauges, 60 qualified (`candidates.csv` gives the reason for each). The
+rule keeps urban, regulated and reservoir-fed sites, such as `01362230`, the outlet of
+the Shandaken diversion tunnel from the Schoharie Reservoir. The Swiss and British
+Columbia data include such sites too.
 
 ## Files
 
 - `<site>_calibration.csv` (2011–2020) and `<site>_later.csv` (2021–2023), in
   pyair2stream's format: `Date, T_air, T_water, Discharge`; empty = missing.
-- `stations.csv`: the 30 stations, with name, coordinates, drainage area
-  (square miles, as USGS gives it) and counts.
+- `stations.csv`: the 30 stations, with name, coordinates, drainage area (square miles,
+  as USGS gives it) and counts.
 - `candidates.csv`: every gauge examined.
-- `download.py`: downloads the data and applies the rule
-  (`python data/usa_northeast/download.py`). USGS revises provisional data, so
-  a new download can differ slightly from these files; the validation uses
-  these files.
+- `download.py`: downloads the data and applies the rule (`python
+  data/usa_northeast/download.py`). USGS revises provisional data, so a new download can
+  differ slightly from these files; the validation uses these files.
 
-Units: °C; discharge in m³/s, converted from USGS cubic feet per second.
-Air temperature is Daymet's (tmax + tmin) / 2 at the gauge. Daymet has 365
-days in every year and leaves out 31 December of leap years; that day is
-filled with the mean of 30 December and 1 January. Water temperature and
-discharge are USGS daily means as published, approved or provisional,
-downloaded on 11 October 2026.
+**How the values were made**
+
+- **Water temperature** (°C) and **discharge** (m³/s, converted from cubic feet per
+  second) are USGS daily means as published, approved or provisional, downloaded on 11
+  October 2026.
+- **Air temperature** (°C) is Daymet's (tmax + tmin) / 2 at the gauge. Daymet leaves out
+  31 December of leap years. That day is filled with the mean of 30 December and 1
+  January.
 
 ## Sources and licences
 
-- Water temperature and discharge: U.S. Geological Survey, National Water
-  Information System (https://waterdata.usgs.gov; https://doi.org/10.5066/F7P55KJN).
-  USGS data are in the public domain.
-- Air temperature: Thornton, M. M., Shrestha, R., Wei, Y., Thornton, P. E.,
-  Kao, S.-C. and Wilson, B. E. (2022). Daymet: Daily Surface Weather Data on a
-  1-km Grid for North America, Version 4 R1. ORNL DAAC, Oak Ridge, Tennessee,
-  USA. https://doi.org/10.3334/ORNLDAAC/2129. Daymet data are freely available
-  without restriction; cite them if you use them.
+- Water temperature and discharge: U.S. Geological Survey, National Water Information
+  System (https://waterdata.usgs.gov; https://doi.org/10.5066/F7P55KJN). USGS data are
+  in the public domain.
+- Air temperature: Thornton, M. M., Shrestha, R., Wei, Y., Thornton, P. E., Kao, S.-C.
+  and Wilson, B. E. (2022). Daymet: Daily Surface Weather Data on a 1-km Grid for North
+  America, Version 4 R1. ORNL DAAC, Oak Ridge, Tennessee, USA.
+  https://doi.org/10.3334/ORNLDAAC/2129. Daymet data are freely available without
+  restriction; cite them if you use them.
 
 ## Stations
 
-Measured water-temperature days in each file, and SHA-256 (first 16
-characters) of each file.
+Measured water-temperature days in each file, and SHA-256 (first 16 characters) of each
+file.
 
 | Site | Name | Calibration days | Later days | `_calibration.csv` | `_later.csv` |
 |---|---|---|---|---|---|

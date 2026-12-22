@@ -1,10 +1,10 @@
 # The journal article
 
-A draft model-description paper for *Geoscientific Model Development* (GMD),
-split into the article and its supplement. Both are outlines: each
-`\prompt{...}` box says what a paragraph should do and where its evidence is
-in the repository, and each `\fact{...}` (in teal) is a number taken from the
-repository, to be checked again against the release that is submitted.
+A draft model-description paper for *Geoscientific Model Development* (GMD), split into
+the article and its supplement. Both are outlines: each `\prompt{...}` box says what a
+paragraph should do and where its evidence is in the repository, and each `\fact{...}`
+(in teal) is a number taken from the repository, to be checked again against the release
+that is submitted.
 
 | File | What it is |
 |---|---|
@@ -18,8 +18,8 @@ repository, to be checked again against the release that is submitted.
 
 ## What goes where
 
-The article keeps each result and the reason for each design choice; the
-supplement holds what supports them.
+The article keeps each result and the reason for each design choice; the supplement
+holds what supports them.
 
 | Topic | Article | Supplement |
 |---|---|---|
@@ -33,26 +33,25 @@ supplement holds what supports them.
 The derivations of S1 and S2 are transcribed from
 [examples/09_integrator_stability/README.md](../examples/09_integrator_stability/README.md)
 (whose `run.py` computes and checks every number) and
-[docs/METHODS.md](../docs/METHODS.md) §12; change them there first.
+[docs/ERROR_MODEL.md](../docs/ERROR_MODEL.md); change them there first.
 
 ## Build
 
-From `paper/`, with a TeX distribution (TeX Live with `latexmk`). The two
-documents refer to each other (the article cites the supplement's labels as
-`S-<label>`, the supplement the article's as `M-<label>`, through `xr-hyper`),
-so build them twice:
+From `paper/`, with a TeX distribution (TeX Live with `latexmk`). The two documents
+refer to each other (the article cites the supplement's labels as `S-<label>`, the
+supplement the article's as `M-<label>`, through `xr-hyper`), so build them twice:
 
 ```bash
 cd paper && latexmk -pdf main.tex supplement.tex && latexmk -g -pdf main.tex supplement.tex
 ```
 
-Build files and PDFs are not committed. To hide the prompts, change
-`\drafttrue` to `\draftfalse` in `preamble.tex`.
+Build files and PDFs are not committed. To hide the prompts, change `\drafttrue` to
+`\draftfalse` in `preamble.tex`.
 
 ## Before submission
 
-The list is at the end of [REVIEWER_ISSUES.md](REVIEWER_ISSUES.md#still-to-do-before-submission):
-write the text, mint the software DOI, rerun the validation suite and the
-CAMELS-CH notebook on the release and update every `\fact{}`, refresh the
-figures (`python paper/collect_figures.py`), and move both documents into the
-Copernicus template.
+The list is at the end of
+[REVIEWER_ISSUES.md](REVIEWER_ISSUES.md#still-to-do-before-submission): write the text,
+mint the software DOI, rerun the validation suite and the CAMELS-CH notebook on the
+release and update every `\fact{}`, refresh the figures (`python
+paper/collect_figures.py`), and move both documents into the Copernicus template.

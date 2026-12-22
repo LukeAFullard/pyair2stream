@@ -8,11 +8,10 @@ Fortran implementation:
 - License: [Creative Commons Attribution-ShareAlike 3.0](https://github.com/spiccolroaz/air2stream/blob/main/LICENSE)
 - Pinned commit: see `.gitmodules` / `git -C fortran/upstream rev-parse HEAD`
 
-It is used **only** by the test suite, to numerically validate
-`pyair2stream`'s Python/Numba reimplementation against the original Fortran
-model (see `tests/fortran_runner.py`, `tests/test_golden.py`,
-`tests/test_physics_golden.py`). It is not required to run `pyair2stream`
-itself.
+**You do not need it to use pyair2stream.** Only the tests and the validation suite
+use it, to compare pyair2stream's results with the original program's (see
+`tests/fortran_runner.py`, `tests/test_golden.py`, `tests/test_physics_golden.py`, and
+checks V1 and V2 in `validation/`).
 
 ## Why a patch is needed
 
@@ -26,12 +25,10 @@ couple of Intel-specific extensions that `gfortran` does not implement:
 | `AIR2STREAM_RUNMODE.f90` | `form='binary'` | `form='unformatted',access='stream'` | `form='binary'` is an Intel extension; the ISO Fortran equivalent is stream access |
 | `AIR2STREAM_SUBROUTINES.f90` | `WRITE(11,'(<n_par>(f10.6,1x))')` | `WRITE(11,*)` | same angle-bracket format issue |
 
-None of these changes affect the governing equations, numerical integrators,
-or model physics — only file I/O mechanics needed to compile with a
-different (non-Intel) compiler. The changes are applied dynamically by a Python
-script in `tests/fortran_runner.py` at test time via a binary search-and-replace
-(to avoid fragile `patch` context hunks and Windows codepage encoding issues);
-the submodule checkout itself is never modified.
+These changes concern only how files are read and written, so that the program compiles
+with another compiler. They do not touch the model's equations or numerical methods.
+`tests/fortran_runner.py` applies them by search and replace when the tests run. The
+submodule's own files are never modified.
 
 This satisfies the CC BY-SA "clearly label changes" requirement for
 adaptations of the licensed work: the changes are isolated, documented here,
@@ -50,7 +47,6 @@ git add fortran/upstream
 ```
 
 Then re-run the test suite. If upstream has changed any of the target lines,
-the Python patcher will fail loudly with a clear `RuntimeError` (see
-`_build_fortran_binary` in `tests/fortran_runner.py`) rather than silently
-compiling something different — at that point the replacement patterns need a
-manual update.
+the script stops with a `RuntimeError` (see `_build_fortran_binary` in
+`tests/fortran_runner.py`) instead of compiling something different. The replacement
+patterns then need updating by hand.

@@ -1,54 +1,55 @@
 # Examples
 
-These worked examples use real data: daily air temperature, water temperature
-and discharge of the Mentue, a small Swiss river
-([`data/switzerland/`](../data/switzerland/README.md)); example 09 also uses the
-Rhône and the Dischmabach. Examples 01 to 03 build on each other, so start with
-them. The others can be read in any order.
+Worked examples on real data. Each one answers a practical question, shows the code, and
+explains what the result does and does not mean. They use the Mentue, a small Swiss
+river ([data](../data/switzerland/README.md)); example 09 adds the Rhône and the
+Dischmabach.
 
-Run them from the repository's top folder. Each example's `run.py` runs all of
-its steps from Python and redraws the figures its README shows. Examples 02,
-03, 04 and 08 have one `settings.yaml` and run their steps with
-`pyair2stream.Model` (USER_GUIDE
-[§7.3](../USER_GUIDE.md#73-several-steps-pyair2streammodel)), which writes the
-settings of each step to `output/<step>.yaml`; the others call
-`pyair2stream.run` (USER_GUIDE [§7.2](../USER_GUIDE.md#72-from-python)). Each
-step can also be run from a terminal with `pyair2stream --config <settings file>`.
-
-Example 09 and the gap study of example 05 read published tables in Excel files, which needs
-`openpyxl`: install the package from the repository with `pip install ".[examples]"`.
+**New to the package?** Do 01, 02 and 03 in order: they build on each other. The others
+stand alone.
 
 | Example | Question | Time |
 |---|---|---|
-| [01 Quickstart](01_quickstart/README.md) | Can the model reproduce this river, also in years it was not fitted to? | under 1 min |
-| [02 Uncertainty](02_uncertainty/README.md) | What range of temperatures should we expect, and does that range hold? How can a range that holds too rarely be widened (conformal margins)? | about 4 min |
-| [03 Compliance](03_compliance/README.md) | How likely is it that a temperature limit was exceeded? Do such probabilities hold in years the model was not fitted to? | about 4 min |
+| [01 Quickstart](01_quickstart/README.md) | Does the model reproduce this river, also in years it was not fitted to? | under 1 min |
+| [02 Uncertainty](02_uncertainty/README.md) | How far could a prediction be from the truth, and is that range reliable? | about 4 min |
+| [03 Compliance](03_compliance/README.md) | How likely is it that a temperature limit was exceeded? | about 4 min |
 | [04 Scenario](04_scenario/README.md) | What difference would taking 30% of the flow make? | 2–3 min |
-| [05 Gaps](05_gaps/README.md) | What should I do about missing water temperature, air temperature or discharge? When does gap-tolerant mode work? | about 2 min (the gap study: about 10 min) |
-| [06 Cross-validation](06_cross_validation/README.md) | Does the model predict every year well? How firmly do the data fix the parameters? Which version should I use? Which parameters matter most? | about 3 min |
-| [07 Preparing data](07_preparing_data/README.md) | How do I turn raw logger files into checked daily input files? | under 1 min |
-| [08 Climate](08_climate/README.md) | How much warmer would the river be in a warmer climate, and how often would a limit be exceeded? | about 5 min |
-| [09 Integrator stability](09_integrator_stability/README.md) | Why is `CRN` the default? When do `RK4`, `RK2` and `EUL` fail, for which model versions and flows? What does the B series tell me? | under 1 min |
+| [05 Gaps](05_gaps/README.md) | What should I do about missing data? | about 2 min |
+| [06 Cross-validation](06_cross_validation/README.md) | Is every year predicted well? Which version should I use? Which parameters matter? | about 3 min |
+| [07 Preparing data](07_preparing_data/README.md) | How do I turn raw logger files into daily input files? | under 1 min |
+| [08 Climate](08_climate/README.md) | How much warmer would the river be in a warmer climate? | about 5 min |
+| [09 Integrator stability](09_integrator_stability/README.md) | Why keep the default solution method? (Technical.) | under 1 min |
 
-**Which example for which task:**
+## Find an example by task
 
-| Task | Examples |
+| I want to | Example |
 |---|---|
-| Prepare and check your data | 07, then 05 for gaps |
-| Decide between filling gaps and gap-tolerant mode | 05 |
-| Fit the model and check it predicts well | 01, 06 |
-| Fill gaps in a water temperature record | 05 (and 02 for a range) |
-| Give a prediction with an uncertainty range | 02 |
-| Check a range on held-out years, and widen it if it held too rarely | 02 |
-| Decide whether a temperature limit was exceeded | 03 |
-| Compare a change in flow with the present | 04 |
-| Project a warmer climate | 08 |
-| Plot a prediction range, a scenario change or a yearly peak against a limit (`pyair2stream.plots`) | 02, 03, 04, 08 |
-| Plot a cross-validation: scores by year, parameters by year, interval coverage (`pyair2stream.plots`) | 06, 02 |
-| Choose a model version; see which parameters matter | 06 |
-| Choose an integrator; check that a scenario run is numerically stable | 09 |
+| prepare and check my data | 07, then 05 for gaps |
+| fit the model and check that it predicts well | 01, 06 |
+| fill gaps in a water temperature record | 05 (and 02 for a range) |
+| give a prediction with a range, and test the range | 02 |
+| estimate the chance that a limit was exceeded | 03 |
+| find the effect of a change in flow | 04 |
+| project a warmer climate | 08 |
+| choose a model version | 06 |
+| draw figures | 02, 03, 04, 08 (predictions); 06 (cross-validation) |
 
-The times are for a 4-core computer. Outputs go to each example's `output/`
-folder, which is not kept in the repository. Every run is seeded, so you should
-get the numbers shown in the READMEs. On a different computer or library
-version, the last digit can differ.
+## Running them
+
+Run them from the repository's top folder. Each example's `run.py` runs every step and
+redraws its figures:
+
+```bash
+python examples/02_uncertainty/run.py
+```
+
+- Examples 02, 03, 04 and 08 keep their settings in one `settings.yaml` and use
+  `pyair2stream.Model` ([User Guide
+  §7.3](../USER_GUIDE.md#73-several-steps-pyair2streammodel)). The others use
+  `pyair2stream.run` ([§7.2](../USER_GUIDE.md#72-from-python)).
+- Results go to the example's `output/` folder, which is not kept in the repository.
+- Every run has a fixed random seed, so you should get the numbers shown. On another
+  computer or library version the last digit can differ.
+- The times are for a computer with 4 cores.
+- Example 09 and the long study in example 05 also need `openpyxl`: install with `pip
+  install ".[examples]"`.
