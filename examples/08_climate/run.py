@@ -107,7 +107,8 @@ for year in YEARS:
     for s in SCENARIOS:
         # The same seed in every scenario: the correction's uncertainty is drawn alike for all three.
         peak = scenario.correct_statistic(stats[s][year]["highest 7-day mean"], dev["highest 7-day mean"], seed=year)
-        warm = scenario.correct_statistic(stats[s][year]["days above threshold"], dev["days above threshold"], seed=year)
+        warm = scenario.correct_statistic(stats[s][year]["days above threshold"], dev["days above threshold"], seed=year,
+                                          lower=0)
         peaks[(year, s)] = peak
         row[f"P(7-day mean > {LIMIT_7DAY:g} °C), {NAMES[s]}"] = round(float(np.mean(peak > LIMIT_7DAY)), 2)
         row[f"days above {WARM_DAY:g} °C, {NAMES[s]}"] = "{:.0f} ({:.0f} to {:.0f})".format(

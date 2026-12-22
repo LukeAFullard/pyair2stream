@@ -104,6 +104,24 @@ def test_correct_statistic_shifts_by_the_mean_deviation_with_its_uncertainty():
         scenario.correct_statistic(values, [0.1, 0.2])
 
 
+def test_corrected_counts_stay_within_the_limits_given(capsys):
+    counts = np.random.default_rng(0).poisson(2, 5000).astype(float)
+    dev = [-1.0, -5.0, -3.0, -2.0]
+    plain = scenario.correct_statistic(counts, dev, seed=1)
+    assert plain.min() < 0
+    assert "Pass lower=0" in capsys.readouterr().out
+    out = scenario.correct_statistic(counts, dev, seed=1, lower=0, upper=4)
+    np.testing.assert_array_equal(out, np.clip(plain, 0, 4))     # the same draws, only limited
+    assert out.min() == 0 and capsys.readouterr().out == ""
+    # Probabilities of exceeding a limit inside the limits do not change.
+    assert np.mean(scenario.correct_statistic(counts, dev, seed=1, lower=0) > 1) == np.mean(plain > 1)
+    # Temperatures are not taken for counts.
+    scenario.correct_statistic(counts + 0.3, dev, seed=1)
+    assert capsys.readouterr().out == ""
+    with pytest.raises(ValueError, match="must not exceed"):
+        scenario.correct_statistic(counts, dev, lower=1, upper=0)
+
+
 def _folds(n_years, offset=0.0, sigma=0.6, rho=0.8, seed=0):
     """Held-out years whose measurements are the simulation plus AR(1) error of the stated
     size (plus a constant offset): the check's error model is then exactly right."""
@@ -244,6 +262,28 @@ def test_parameter_summary_interval_follows_the_level_and_the_zero_test_stays_at
     assert t90.loc["par_1", "90%_CI_Lower"] > 0
     assert not t90.loc["par_1", "Significantly_Diff_From_Zero"]
     assert t50.loc["par_1", "Significantly_Diff_From_Zero"] == t90.loc["par_1", "Significantly_Diff_From_Zero"]
+
+
+def test_the_zero_test_is_blank_where_the_bounds_or_the_meaning_rule_it_out():
+    from pyair2stream.post_processing import parameter_summary
+    rng = np.random.default_rng(0)
+    n = 5000
+    chain = pd.DataFrame({"par_1": rng.normal(3, 0.5, n), "par_2": rng.normal(0.0, 0.1, n),
+                          "par_3": rng.normal(1, 0.1, n), "par_4": np.zeros(n), "par_5": np.zeros(n),
+                          "par_6": np.abs(rng.normal(0, 0.05, n)),          # no seasonal term; the bound is 0
+                          "par_7": rng.normal(0.6, 0.02, n), "par_8": np.zeros(n)})
+    lo, hi = [-5, -5, -5, 0, 0, 0, 0, 0], [15, 1.5, 5, 0, 0, 10, 1, 0]      # version 5
+    t = parameter_summary(chain, 90, lo, hi).set_index("Parameter")["Significantly_Diff_From_Zero"]
+    assert t["par_1"] is True and t["par_2"] is False and t["par_3"] is True
+    assert all(t[f"par_{j}"] is None for j in (4, 5, 6, 7, 8))
+
+
+def test_the_parameter_table_treats_the_seasonal_timing_as_circular():
+    from pyair2stream.post_processing import parameter_summary
+    x = np.random.default_rng(0).normal(0.995, 0.01, 20000)
+    r = parameter_summary(pd.DataFrame({"par_7": x % 1.0}), 90).iloc[0]
+    assert r["Mean"] % 1 == pytest.approx(0.995, abs=0.001) and r["StdDev"] == pytest.approx(0.01, rel=0.03)
+    assert r["90%_CI_Upper"] - r["90%_CI_Lower"] == pytest.approx(2 * 1.645 * 0.01, rel=0.03)
 
 
 def test_interval_coverage_holds_at_every_level_when_the_error_model_is_right():

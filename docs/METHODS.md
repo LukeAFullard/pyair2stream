@@ -596,7 +596,18 @@ When every block is held out (m = n) this simplifies to the standard
 delete-one-block jackknife, SE² = (n − 1)/n · Σᵢ (θᵢ − θ̄)². When fewer blocks
 are held out (first years excluded, or years with too few observations), the
 block variance is estimated from the m available deletions with the Bessel
-correction (m − 1). In validation V4 these 90%
+correction (m − 1).
+
+The timing `a7` is a fraction of the year, so 0.99 and 0.01 are a week apart,
+not a year. Its fold values are first moved by whole years to the same side of
+New Year (within half a year of their circular mean), and θ̄, SE and the
+interval are taken of those. The interval is at most a year wide (θ̄ ± 0.5,
+which says only that the timing is unknown) and can run past 0 or 1: 0.95 to
+1.04 is mid-December to mid-January. The rows `mean` and `std` and the DE-MCMC
+parameter table (§12) treat `a7` the same way. Where no fold crosses New Year
+this changes nothing.
+
+In validation V4 these 90%
 intervals contained the true parameters 83–95% of the time for every version.
 On the same data, the DE-MCMC parameter intervals (§12, default likelihood)
 contained them 97% of the time for version 5 and 93% for version 8. For
@@ -1113,7 +1124,10 @@ less affected (V5, V10). For a yearly statistic:
    times a Student t variable with n − 1 degrees of freedom, for n held-out
    years; at least 3). This is a bias correction estimated out of sample, as in
    model output statistics (Glahn and Lowry, 1972). With few years the shift is
-   uncertain, and the corrected range is wider.
+   uncertain, and the corrected range is wider. A number of days cannot be
+   negative, but a shifted one can: give `lower=0` for counts, and corrected
+   values below it are set to 0. This changes the reported range, not the
+   probability of exceeding a limit of 0 days or more.
 3. Compute the probability and range from the corrected values, and report the
    check with them.
 

@@ -36,7 +36,7 @@ before its result.
 
 ## Running it
 
-From the repository root, with the package installed (`pip install -e .`):
+From the repository root, with the package and `openpyxl` installed (`pip install -e ".[examples]"`):
 
 ```bash
 python validation/run_all.py            # full suite, several hours on 4 cores

@@ -17,7 +17,8 @@ V18 to V20).
 Answer: give three contributions: (i) the finding that explicit schemes fail
 on published parameter sets without any warning, with a check that catches
 this; (ii) uncertainty methods for autocorrelated errors, tested against
-criteria stated in advance; (iii) validation on 56 rivers, including 30 chosen
+stated criteria, with the failures reported (only V20's criteria were fixed
+before the data were seen; see question 11); (iii) validation on 56 rivers, including 30 chosen
 by a rule before any model was run on them (V20). Keep the port itself short.
 
 **2. "Are the claims about errors in the Fortran fair to its authors?"**
@@ -142,7 +143,8 @@ Evidence: V9 fails: on real rivers the 90% ranges of yearly statistics held in
 80–93% of river-years; Brier skill score −0.03 to 0.42 against past-year
 frequencies, 0.11 to 0.51 after the cross-validated correction.
 Answer: report as is. The additive correction suits peaks better than counts
-of days above a threshold, which are bounded at zero (V18).
+of days above a threshold (V18): it moves their mean, not their spread, and
+corrected counts below zero are set to zero.
 
 ## Use beyond the calibration data
 
@@ -172,9 +174,9 @@ large regulated rivers, or arid and intermittent rivers).
 ## Software
 
 **18. "How was the software tested?"**
-Evidence: 526 tests; golden tests against the compiled Fortran (they need the
+Evidence: 533 tests; golden tests against the compiled Fortran (they need the
 `fortran/upstream` submodule and gfortran, README "Is it correct?"); CI on
-several Python versions and the locked dependencies.
+several Python versions, the locked dependencies and the oldest accepted ones.
 Answer: as in the Software testing prompt.
 
 **19. "Licence."**
@@ -206,6 +208,9 @@ Answer: as in the Discussion prompt.
   `validation/reports/CAMELS_CH.md` (notebook run of 2026-12-20 at 48861c1),
   not from the validation suite; rerun the notebook and
   `validation/camels_ch_regional.py` with the release submitted.
+- Rerun `validation/run_all.py` (4 to 5 hours) on the release submitted. Known change since
+  156559e: V18's 80% range of corrected day counts goes from 65.2% to 64.4% (counts are now
+  kept at or above zero); its result does not change.
 - Turn the `\prompt{}` blocks of both files into text.
 - Figures: `main.tex` (4 figures) and `supplement.tex` (11) include the
   copies in `paper/figures/`. After any rerun,

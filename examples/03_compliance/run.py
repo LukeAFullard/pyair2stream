@@ -58,7 +58,7 @@ for year in YEARS:
     peak = stats[year]["highest 7-day mean"]                                       # one value per simulation
     peak_c = scenario.correct_statistic(peak, deviations["highest 7-day mean"], seed=year)
     warm = stats[year]["days above threshold"]
-    warm_c = scenario.correct_statistic(warm, deviations["days above threshold"], seed=year)
+    warm_c = scenario.correct_statistic(warm, deviations["days above threshold"], seed=year, lower=0)
     peaks[year] = (peak, peak_c)
     rows.append({
         "year": year,

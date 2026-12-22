@@ -221,7 +221,8 @@ def _real(args):
             row["events"] = [(float(lim), float(np.mean(sims > lim)), float(np.mean(past_values[name] > lim)),
                               float(value > lim)) for lim in limits[name]]
             if cv_dev is not None and np.isfinite(cv_dev[name]).sum() >= 3:
-                corrected = scenario.correct_statistic(sims, cv_dev[name], seed=int(year))
+                corrected = scenario.correct_statistic(sims, cv_dev[name], seed=int(year),
+                                                       lower=0 if name == "days above threshold" else None)
                 row["pit corrected"] = pit(corrected, value, prng)
                 row["events corrected"] = [(float(lim), float(np.mean(corrected > lim)),
                                             float(np.mean(past_values[name] > lim)), float(value > lim))

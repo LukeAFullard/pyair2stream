@@ -36,7 +36,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from .config import CommonData, MISSING_DATA_SENTINEL
+from .config import CommonData, MISSING_DATA_SENTINEL, PHASE_PARAM, unwrap_phase
 from .model import aggregation, statis, call_model, detect_segments
 
 
@@ -499,7 +499,7 @@ def count_folds(table: pd.DataFrame) -> int:
     return int((~fold.isin(("mean", "std", "pooled")) & ~fold.str.startswith("jackknife")).sum())
 
 
-def jackknife_rows(par: np.ndarray, n_blocks: int, level: float = JACKKNIFE_LEVEL) -> list[dict]:
+def jackknife_rows(par: np.ndarray, n_blocks: int, level: float = JACKKNIFE_LEVEL, phase=()) -> list[dict]:
     """
     Delete-one-block jackknife intervals for the parameters, from the m folds' fitted
     parameters (rows of `par`). The standard jackknife deletes each of the n blocks once:
@@ -508,6 +508,11 @@ def jackknife_rows(par: np.ndarray, n_blocks: int, level: float = JACKKNIFE_LEVE
     estimated from the m available deletions with the Bessel correction (m - 1):
     SE^2 = (n-1)^2 / (n * (m-1)) * sum over m of (theta_i - mean)^2, which reduces to
     (n-1)/n when m = n. The interval is the mean of the folds +- t(level, m-1) * SE.
+
+    `phase`: the columns (from 0) that are fractions of the year (a7), where 0 and 1 are the
+    same day. Their mean and SE are taken after `config.unwrap_phase`, and their interval is
+    at most one year wide (the mean +- 0.5, which says only that the time of year is not
+    known). It can run past 0 or 1: 0.95 to 1.04 is mid-December to mid-January.
     """
     from scipy import stats
     par = np.asarray(par, dtype=np.float64)
@@ -516,9 +521,15 @@ def jackknife_rows(par: np.ndarray, n_blocks: int, level: float = JACKKNIFE_LEVE
         raise ValueError(f"jackknife_rows requires at least 2 folds, got {m}.")
     if n_blocks < m:
         raise ValueError(f"jackknife_rows requires n_blocks ({n_blocks}) >= number of folds ({m}).")
+    if len(phase):
+        par = par.copy()
+        for j in phase:
+            par[:, j] = unwrap_phase(par[:, j])
     centre = par.mean(axis=0)
     se = np.sqrt(((n_blocks - 1) ** 2) / (n_blocks * (m - 1)) * np.sum((par - centre) ** 2, axis=0))
     half = stats.t.ppf(0.5 + level / 2, m - 1) * se
+    for j in phase:
+        half[j] = min(half[j], 0.5)
     pct = f"{level * 100:g}"
     return [{"fold": "jackknife_se", **{f"p{i + 1}": v for i, v in enumerate(se)}},
             {"fold": f"jackknife_{pct}_lower", **{f"p{i + 1}": v for i, v in enumerate(centre - half)}},
@@ -567,6 +578,8 @@ def summarize(results: list[FoldResult], n_blocks: Optional[int] = None,
     jackknife standard errors and intervals for the parameters at `level` (a fraction)
     (`jackknife_rows`). The 'std' row is only the spread between folds: the folds
     share most of their data, so it understates the parameters' uncertainty.
+    a7 is a time of year, so its mean, std and jackknife rows allow for 0 and 1 being the
+    same day (`config.unwrap_phase`); its value in each fold is given as fitted.
     """
     rows = []
     for r in results:
@@ -623,14 +636,16 @@ def summarize(results: list[FoldResult], n_blocks: Optional[int] = None,
         # Parameter means/stds
         for col in df.columns:
             if col.startswith('p'):
-                mean_row[col] = df[col].mean()
-                std_row[col] = df[col].std(ddof=1) if len(df) > 1 else 0.0
+                x = pd.Series(unwrap_phase(df[col])) if col == f"p{PHASE_PARAM + 1}" else df[col]
+                mean_row[col] = x.mean()
+                std_row[col] = x.std(ddof=1) if len(df) > 1 else 0.0
                 pooled_row[col] = float('nan') # not applicable for pooled metric row
 
         # Append summary rows
         extra = []
         if n_blocks is not None and len(results) >= 2:
-            extra = jackknife_rows(np.array([r.par_best for r in results]), n_blocks, level=level)
+            extra = jackknife_rows(np.array([r.par_best for r in results]), n_blocks, level=level,
+                                   phase=(PHASE_PARAM,))
         summary_df = pd.DataFrame([mean_row, std_row, pooled_row, *extra])
         df = pd.concat([df, summary_df], ignore_index=True)
 

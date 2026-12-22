@@ -28,6 +28,26 @@ ACTIVE_PARAMS = {
     8: (0, 1, 2, 3, 4, 5, 6, 7),
 }
 VALID_VERSIONS = tuple(ACTIVE_PARAMS)
+# 0-based index of a7, the time of year at which the seasonal term peaks, as a fraction of the year.
+PHASE_PARAM = 6
+
+
+def unwrap_phase(values) -> np.ndarray:
+    """
+    Fractions of the year (values of a7) moved by whole years so that they lie on one side of
+    New Year: 0.99 and 0.01 are a week apart, not a year, and become 0.99 and 1.01. The model
+    is the same for a7 and a7 + 1, so means, standard deviations and intervals must be taken of
+    these values. Each value is moved to within half a year of the circular mean of them all;
+    values less than half a year apart are returned unchanged.
+    """
+    x = np.asarray(values, dtype=np.float64)
+    ok = np.isfinite(x)
+    if not ok.any():
+        return x.copy()
+    angle = 2.0 * np.pi * x[ok]
+    centre = np.arctan2(np.sin(angle).mean(), np.cos(angle).mean()) / (2.0 * np.pi)
+    centre += np.round(x[ok].mean() - centre)       # the turn the values themselves are on
+    return x - np.round(x - centre)
 
 
 def zero_flow_ok(version: int, min_theta_floor=None) -> bool:

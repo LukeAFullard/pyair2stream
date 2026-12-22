@@ -25,6 +25,7 @@ from collections.abc import Mapping
 import numpy as np
 import pandas as pd
 
+from .config import PHASE_PARAM, unwrap_phase
 from .scenario import central_range, widen_range
 
 # Colours in a fixed order, checked for colour-vision deficiency; text and reference lines in grey.
@@ -442,6 +443,9 @@ def cv_parameters(results, combinations=None, n_blocks: int = None, labels=None,
     cols = [c for c in t.columns if c[:1] == "p" and c[1:].isdigit() and np.nanmax(np.abs(
         folds[c].astype(float))) > 0]
     values = {f"a{c[1:]}": folds[c].to_numpy(float) for c in cols}
+    phase = f"a{PHASE_PARAM + 1}"
+    if phase in values:                     # a time of year: 0.99 and 0.01 are a week apart
+        values[phase] = unwrap_phase(values[phase])
     rows = []
     for c in cols:
         lo = hi = np.nan

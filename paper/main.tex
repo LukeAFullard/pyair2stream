@@ -56,15 +56,18 @@ DE-MCMC with an autocorrelated error model; year-by-year cross-validation;
 the chance that a yearly statistic exceeded a limit, corrected for the
 model's bias; paired scenario comparisons; and an auditable record of every
 run;
-(4) how it was tested: \fact{526} automated tests and a 20-check validation
-suite with criteria stated in advance, against the Fortran, three published
+(4) how it was tested: \fact{533} automated tests and a 20-check validation
+suite with stated pass criteria (fixed before the data were seen only for V20,
+the check of the frozen method on 30 new rivers; do not claim it for the
+others), against the Fortran, three published
 studies and 56 rivers across Switzerland (3), British Columbia (23) and the
 north-eastern United States (30), and an exploratory check on \fact{81}
 Swiss rivers (CAMELS-CH);
 (5) the main findings, including the failures (intervals hold at
 \fact{85--91\%} for a stated 90\% on held-out data; too narrow on the hottest
-days and on some British Columbia rivers, which the optional conformal
-margins correct; coverage varies from river to river more in Switzerland
+days for version 5 (\fact{84\%}; version 8 \fact{91\%}, V14) and on some
+British Columbia rivers, where the optional conformal margins bring the pooled
+coverage back to its level; coverage varies from river to river more in Switzerland
 than in the United States; one published calibration found to have its seasonal
 cycle ten months out of phase);
 (6) availability and licence.}
@@ -226,7 +229,7 @@ Each row points to the section that describes it.}
     \multicolumn{3}{@{}l}{\textit{Use and audit}} \\
     Interfaces & text input files; Windows executable or compile & YAML settings; command line, \texttt{run} and \texttt{Model} in Python; \texttt{pip} on any platform (Sect.~\ref{sec:architecture}) \\
     Results & text files; MATLAB plotting script & a summary of each run, its settings and versions; built-in figures \\
-    Evidence & the published applications & \fact{526} tests and a 20-check validation suite (Sect.~\ref{sec:validation}) \\
+    Evidence & the published applications & \fact{533} tests and a 20-check validation suite (Sect.~\ref{sec:validation}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -489,8 +492,8 @@ correction, in the manner of model output statistics \citep{glahn1972}
 (METHODS §13; evidence V11). Note that an additive location shift (with
 Student-$t$ uncertainty on its mean) is well suited to temperature peaks,
 but for count statistics (\texttt{days above threshold}) it adjusts only the
-mean offset---not variance/truncation near zero---which contributes to the
-under-coverage seen for counts in British Columbia (V18).}
+mean offset, not the spread; corrected counts below zero are set to zero.
+This contributes to the under-coverage seen for counts in British Columbia (V18).}
 
 \subsection{Conformal margins}
 \prompt{Optional margins widen an interval by the amount held-out years fell
@@ -526,8 +529,10 @@ abstraction): summer change \fact{+\SI{0.05}{\celsius}, 90\% range 0.02 to
 \label{sec:validation}
 
 \prompt{Separate verification (is the code right?) from validation (is the
-method fit for purpose?). Every check states its question, method and pass
-criterion before its result, and all are reported, including those that fail.
+method fit for purpose?). Every report gives its question, method and pass
+criterion ahead of its result, and all are reported, including those that fail.
+Say plainly that V20's criteria were fixed before any model was run on its
+rivers, and that those of V1 to V19 were set during development.
 Reproducibility: seeded, with software versions recorded. Source:
 \repo{validation/README.md} and \repo{validation/REPORT.md}.
 Table~\ref{tab:validation} is the map of this section; each check's
@@ -579,10 +584,10 @@ criteria were not fixed in advance.}
 \end{table}
 
 \subsection{Software testing}
-\prompt{\fact{526} automated tests (unit, regression and documentation-link
+\prompt{\fact{533} automated tests (unit, regression and documentation-link
 tests). Golden tests compile the Fortran and compare outputs. Continuous
-integration runs them on several Python versions and against the locked
-dependencies (\repo{.github/workflows/tests.yml}).}
+integration runs them on several Python versions, against the locked
+dependencies and against the oldest accepted ones (\repo{.github/workflows/tests.yml}).}
 
 \subsection{Agreement with the Fortran}
 \label{sec:v-fortran}

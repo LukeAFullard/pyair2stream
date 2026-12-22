@@ -596,10 +596,11 @@ V15 long chain (\repo{validation/reports/V15\_long\_chain.md}).}
 correction, in the manner of model output statistics \citep{glahn1972}
 (\repo{docs/METHODS.md} §13; V11). An additive shift, with Student-$t$
 uncertainty on its mean, suits temperature peaks; for counts of days above a
-threshold it moves only the mean, not the spread or the truncation at zero,
-which contributes to the under-coverage of counts in British Columbia (V18).
+threshold it moves only the mean, not the spread (corrected counts below zero
+are set to zero), which contributes to the under-coverage of counts in British Columbia (V18).
 Jackknife intervals for the parameters across folds \citep{kunsch1989}:
-give the formula from \repo{docs/METHODS.md} §11.}
+give the formula from \repo{docs/METHODS.md} §11, and say that the timing $a_7$
+is treated as circular (0 and 1 are the same day).}
 
 \subsection{Conformal margins}
 \label{sec:conformal}
@@ -619,11 +620,11 @@ shows the consequence (Sect.~\ref{sec:regional}).}
 \label{sec:validation}
 
 \prompt{For each check of Table~\ref{M-tab:validation} of the article, one
-paragraph: question, method, pass criterion (as stated in its report, before
-the result), result, and what a failure means for a user. Source:
+paragraph: question, method, pass criterion (as stated in its report), result, and what a failure means for a user. Source:
 \repo{validation/README.md}, \repo{validation/REPORT.md} and
-\repo{validation/reports/V*.md}. Group them as the table does. A table of
-every criterion lets a reader see they were set before the results.}
+\repo{validation/reports/V*.md}. Group them as the table does. Add a table
+of every criterion and when it was fixed: before any model was run on the data
+for V20, during development for V1 to V19.}
 
 \begin{figure}[htbp]
   \centering
