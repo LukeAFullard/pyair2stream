@@ -11,7 +11,10 @@ used once before, for the coverage of daily ranges (camels_ch_regional.py), neve
 
 Before this, the script was tried on the three development rivers only (19 to 30 river-years, too few to tell).
 
-Fixed in this file, and committed, before it was first run on the other rivers:
+Rivers with days without flow are left out, because version 8 cannot simulate them. This rule was added after a first
+run had stopped at such a river (gauge 2608), before any result had been computed or seen.
+
+Fixed in this file, and committed, before any result for the other rivers was seen:
 
 - PASS, if the 80% and 90% ranges of the number of days above the threshold, with spread="held-out" and pooled
   over the rivers, hold in 70%-90% and 85%-95% of river-years, both in held-out and in later years (as V21).
@@ -107,6 +110,9 @@ def write_rivers(folder, only=None):
             n_later = max(1, round(len(years) * LATER_SHARE))
             first_later = years[-n_later]
             first = max(years[0], first_later - CALIBRATION_YEARS)
+            if (df[f"{first}-01-01":f"{years[-1]}-12-31"].Discharge <= 0).any():
+                print(f"Gauge {gauge} is left out: days without flow, which version 8 cannot simulate.")
+                continue
             for path, a, b in zip(_files(gauge), (first, first_later), (first_later - 1, years[-1])):
                 df[f"{a}-01-01":f"{b}-12-31"].rename_axis("Date").to_csv(path, date_format="%Y-%m-%d", float_format="%.4f")
             out.append(gauge)
@@ -199,10 +205,10 @@ def main():
              f"**{'PASS' if not fails else 'FAIL'}**" + ("" if not fails else " (" + "; ".join(fails) + ")") + ". "
              f"**{'ADOPT' if adopt else 'DO NOT ADOPT'}**: interval score {'not worse' if score_ok else 'worse'}; mean distance "
              f"from the stated level {off[NEW]:.1%} against {off[OLD]:.1%} with the present correction.", "",
-             "## Question", "", intro[2].replace("\n", " "), "", "## Criteria", "", intro[4], "", intro[5], "",
+             "## Question", "", intro[2].replace("\n", " "), "", "## Criteria", "", intro[5], "", intro[6], "",
              "## Method", "",
              f"{len(rivers)} rivers with at least five well-measured years ({WELL_MEASURED} days), without the three rivers on "
-             f"which the package was developed. The last quarter of these years is predicted from up to {CALIBRATION_YEARS} "
+             f"which the package was developed and without rivers that have days without flow (one). The last quarter of these years is predicted from up to {CALIBRATION_YEARS} "
              "calibration years before it (version 8, Crank-Nicolson, NSE, DE, gap-tolerant). Leave-one-year-out cross-validation "
              "of the calibration years gives the deviations; a held-out year is judged with the other years' only. The threshold "
              "is the 90th percentile of the river's measured temperatures in the calibration years. 95% confidence intervals "
