@@ -55,9 +55,7 @@ def _river(args):
     """One river: leave-one-year-out cross-validation of the calibration years, then a calibration on all
     of them and a prediction of the later years. Returns one row per year, statistic and level."""
     region, st, quick = args
-    from pyair2stream import scenario
-    from pyair2stream.cross_validation import (FoldResult, _fold_error_model, check_long_means,
-                                               check_yearly_statistics, cross_validate)
+    from pyair2stream.cross_validation import FoldResult, _fold_error_model, cross_validate
     from pyair2stream.model import call_model
     from pyair2stream.optimization import DE_mode
     tag = f"v21_{region}_{st}"
@@ -84,6 +82,18 @@ def _river(args):
                             n_obs_held_out=int(np.isfinite(obs).sum()), par_best=cal.par_best, nse=np.nan, kge=np.nan,
                             rmse=np.nan, obs_held_out=np.where(np.isfinite(obs), obs, -999.0), sim_held_out=sim,
                             dates_held_out=dates, sigma=sigma, rho=rho, ice_floor=float(cal.Tice_cover))
+    return evaluate(folds, later_fold, region, st)
+
+
+def _score(lower, upper, value, level):
+    """The interval score (Gneiting and Raftery, 2007): the width, plus 2/alpha times any miss. Lower is better."""
+    return float(upper - lower + 2 / (1 - level / 100) * (max(lower - value, 0) + max(value - upper, 0)))
+
+
+def evaluate(folds, later_fold, region, st):
+    """One row per year, statistic and level, for a river's held-out years (`folds`) and later years."""
+    from pyair2stream import scenario
+    from pyair2stream.cross_validation import check_long_means, check_yearly_statistics
     rows = []
     with quiet():
         held = {lev: check_long_means(folds, level=lev, seed=1)[0] for lev in LEVELS_TESTED}
@@ -98,11 +108,12 @@ def _river(args):
                 [later_fold], threshold=float(peaks.threshold.iloc[0]),
                 season_months=[int(m) for m in peaks.season_months.iloc[0].split()], seed=1, return_simulations=True)
 
-    def add(part, r, what, lev, inside, corrected, simulated_sd=np.nan, width=np.nan, width_corrected=np.nan, shifted=None):
+    def add(part, r, what, lev, inside, corrected, simulated_sd=np.nan, width=np.nan, width_corrected=np.nan, shifted=None,
+            scores=(np.nan, np.nan, np.nan)):
         rows.append({"region": region, "station": st, "part": part, "year": int(r.year), "statistic": what, "level": lev,
                      "deviation": float(r.deviation), "simulated sd": simulated_sd, "inside": bool(inside),
                      "inside corrected": corrected, "width": width, "width corrected": width_corrected,
-                     "inside shifted": shifted})
+                     "inside shifted": shifted, **dict(zip(("score", "score shifted", "score corrected"), scores))})
     for lev in LEVELS_TESTED:
         for r in held[lev].itertuples():
             if r.inside_corrected is not None and np.isfinite(r.corrected_lower):
@@ -111,7 +122,7 @@ def _river(args):
         for r in new[lev].itertuples():
             dev = held[lev][held[lev].period == r.period].deviation
             if len(dev) >= scenario.MIN_DEVIATIONS:
-                lo, hi = scenario.held_out_range(r.median, dev, lev, lower=float(cal.Tice_cover))
+                lo, hi = scenario.held_out_range(r.median, dev, lev, lower=later_fold.ice_floor)
                 add("later", r, r.period, lev, r.inside, bool(lo <= r.measured <= hi), r.simulated_sd, r.upper - r.lower,
                     float(hi - lo))
         for part, table, sims in (("held-out", peaks, peak_sims), ("later", new_peaks, new_sims)):
@@ -125,7 +136,8 @@ def _river(args):
                 lo, hi = scenario.held_out_range(r.median, dev, lev, lower=floor)
                 slo, shi = scenario.central_range(scenario.correct_statistic(values, dev, seed=int(r.year), lower=floor), lev)
                 add(part, r, r.statistic, lev, lo0 <= r.measured <= hi0, bool(lo <= r.measured <= hi),
-                    width=float(hi0 - lo0), width_corrected=float(hi - lo), shifted=bool(slo <= r.measured <= shi))
+                    width=float(hi0 - lo0), width_corrected=float(hi - lo), shifted=bool(slo <= r.measured <= shi),
+                    scores=[_score(a, b, r.measured, lev) for a, b in ((lo0, hi0), (slo, shi), (lo, hi))])
     return rows
 
 
