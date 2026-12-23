@@ -48,16 +48,16 @@ def _score(csv, version, par, integrator, name):
     return float(np.sqrt(np.mean(e ** 2))), float(1 - np.sum(e ** 2) / np.sum((obs[m] - obs[m].mean()) ** 2))
 
 
-def _split_files(st, cal_last):
-    """The river's record split after `cal_last` (for the Rhône's split as stated in the paper)."""
-    full = pd.concat([pd.read_csv(river_csv(st, "calibration")), pd.read_csv(river_csv(st, "validation"))])
-    years = pd.to_datetime(full.Date).dt.year
-    os.makedirs(WORK, exist_ok=True)
-    paths = []
-    for part, mask in (("cal", years <= cal_last), ("val", years > cal_last)):
-        path = os.path.join(WORK, f"v13_{st}_{cal_last}_{part}.csv")
-        full[mask].to_csv(path, index=False)
-        paths.append(path)
+def _split_files(st, cal_last, write=False):
+    """The river's record split after `cal_last` (for the Rhône's split as stated in the paper). Written once, by
+    the parent process before the workers start (`write=True`), so no worker reads a half-written file."""
+    paths = [os.path.join(WORK, f"v13_{st}_{cal_last}_{part}.csv") for part in ("cal", "val")]
+    if write:
+        full = pd.concat([pd.read_csv(river_csv(st, "calibration")), pd.read_csv(river_csv(st, "validation"))])
+        years = pd.to_datetime(full.Date).dt.year
+        os.makedirs(WORK, exist_ok=True)
+        for path, mask in zip(paths, (years <= cal_last, years > cal_last)):
+            full[mask].to_csv(path, index=False)
     return paths
 
 
@@ -125,6 +125,8 @@ def run(ctx) -> Result:
     stations = ["MAH_2369"] if ctx.quick else list(RIVERS)
     cases = [(st, v) for st in stations for v in sorted(VERSIONS, reverse=True)]
     with Timer() as t:
+        if "SIO_2011" in stations:
+            _split_files("SIO_2011", STATED_RHONE_SPLIT[0], write=True)
         with ProcessPoolExecutor(max_workers=ctx.workers) as ex:
             scored = list(ex.map(_case, [(st, v, ctx.quick) for st, v in cases]))
             de = {(st, v): (r, p) for st, v, r, p in ex.map(_de, cases)}

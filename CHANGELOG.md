@@ -56,7 +56,7 @@ The full reasoning behind older entries is in the git history of this file.
   `min_train_years`, or years with too few measurements) were slightly too small. They
   widen by up to 6% in the validation. Nothing changes when every year is held out, the
   default.
-- **Validation:** V1 to V20 come from one full run at one commit. V4 passes,
+- **Validation:** all 21 checks come from one commit (844943b, 23 December 2026). V4 passes,
   because its synthetic measurements are now kept at or above 0 °C, as real water is.
 
 ### Fixed
