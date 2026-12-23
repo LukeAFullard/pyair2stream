@@ -233,9 +233,11 @@ Answer: as in the Discussion prompt.
   `validation/reports/CAMELS_CH.md` (notebook run of 2026-12-20 at 48861c1),
   not from the validation suite; rerun the notebook and
   `validation/camels_ch_regional.py` with the release submitted.
-- Rerun `validation/run_all.py` (4 to 5 hours) on the release submitted. Known change since
-  156559e: V18's 80% range of corrected day counts goes from 65.2% to 64.4% (counts are now
-  kept at or above zero); its result does not change.
+- `validation/run_all.py` was rerun in full at 844943b (2026-12-23). Every result is as at
+  156559e. Two values in the texts of the reports changed: V18's 80% range of corrected day counts
+  (weekly rho) goes from 65.2% to 64.4%, and the original Fortran, whose random numbers
+  differ in each run, reproduced its published parameters in 6 instead of 7 of 15 cases
+  (V2 D). Neither is quoted in the `.tex` files. Rerun it (4 to 5 hours) only if `pyair2stream/` changes before the release.
 - Add V21 (season and yearly means) to the table of checks and to the results; both files
   still describe 20 checks.
 - Turn the `\prompt{}` blocks of both files into text.
