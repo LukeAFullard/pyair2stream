@@ -1,5 +1,5 @@
 """
-The DE-MCMC likelihoods use how far apart the scored values are: errors d days apart have
+The DE-MCMC likelihood uses how far apart the scored values are: errors d days apart have
 correlation rho**d, so values on either side of a gap are related, but less than
 consecutive ones. Every scored value counts (a weekly block whose middle day falls in a gap
 was left out). DE-MCMC refuses KGE, whose best fit is not the least-squares fit its
@@ -10,7 +10,6 @@ import pytest
 import yaml
 
 from pyair2stream.io import read_calibration
-from pyair2stream.optimization import _ar1_log_likelihood
 from pyair2stream.uncertainty import mean_error_variance_factor, scored_error_variance_factor
 
 
@@ -36,34 +35,6 @@ def test_the_factor_is_the_variance_of_the_mean_of_the_scored_errors():
     measured = errors.mean(axis=1).var() * n          # variance of the mean, relative to independent errors
     assert scored_error_variance_factor(rows, rho) == pytest.approx(measured, rel=0.1)
     assert scored_error_variance_factor(rows, 0.0) == 1.0
-
-
-def test_the_exact_likelihood_is_the_gaussian_density_of_the_scored_errors():
-    # Up to a constant, -N/2 log(e' R^-1 e / N) - 1/2 log det R, with R_ij = rho**|t_i - t_j|.
-    rng = np.random.default_rng(2)
-    rho = 0.8
-    rows = np.array([0, 1, 2, 5, 6, 9, 15, 16, 17, 30])
-    R = rho ** np.abs(np.subtract.outer(rows, rows))
-    _, logdet = np.linalg.slogdet(R)
-
-    def direct(e):
-        q = e[rows] @ np.linalg.solve(R, e[rows])
-        return -0.5 * len(rows) * np.log(q / len(rows)) - 0.5 * logdet
-
-    shifts = []
-    for _ in range(3):
-        e = rng.normal(size=31)
-        shifts.append(_ar1_log_likelihood(e, rho, [rows]) - direct(e))
-    assert np.allclose(shifts, shifts[0])
-    # How the scored rows are split into runs does not matter: only their spacing.
-    e = rng.normal(size=31)
-    assert _ar1_log_likelihood(e, rho, [rows[:4], rows[4:]]) == pytest.approx(_ar1_log_likelihood(e, rho, [rows]))
-    # Block means (weekly scoring) are treated as independent.
-    weekly = np.arange(3, 300, 7)
-    e = rng.normal(size=300)
-    iid = -0.5 * len(weekly) * np.log(np.sum(e[weekly] ** 2) * (1 - rho ** 2) / len(weekly)) \
-        + len(weekly) * 0.5 * np.log(1 - rho ** 2)
-    assert _ar1_log_likelihood(e, rho, [weekly], block_days=7) == pytest.approx(iid)
 
 
 def test_de_mcmc_refuses_kge(tmp_path):

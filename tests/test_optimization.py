@@ -89,38 +89,19 @@ class TestOptimization(unittest.TestCase):
         self.data.mcmc_steps = 10
         self.data.runmode = 'DE-MCMC'
 
-        # Test default iid first
-        self.data.uncertainty_options = {"noise_model": "iid", "ar1_rho": None, "strict_convergence": False}
+        self.data.uncertainty_options = {"ar1_rho": None, "strict_convergence": False}
         DE_MCMC_mode(self.data, seed=42)
 
-        chain_path = os.path.join(self.data.folder, f"MCMC_chain_test_station_test_series_1d.csv")
-        sidecar_path = os.path.join(self.data.folder, f"MCMC_chain_test_station_test_series_1d_meta.json")
-        env_path = os.path.join(self.data.folder, f"MCMC_envelopes_test_station_test_series_1d.csv")
-
+        sidecar_path = os.path.join(self.data.folder, "MCMC_chain_test_station_test_series_1d_meta.json")
+        env_path = os.path.join(self.data.folder, "MCMC_envelopes_test_station_test_series_1d.csv")
         self.assertTrue(os.path.exists(sidecar_path))
         import json
         with open(sidecar_path, 'r') as f:
             sidecar_data = json.load(f)
-
-        self.assertEqual(sidecar_data['noise_model_used_for_this_run'], 'iid')
         self.assertEqual(sidecar_data['mcmc_seed'], 42)
-        self.assertTrue('rho' in sidecar_data)
-        self.assertIsNone(sidecar_data['rho_measured'])      # iid noise does not use rho
-
-        env_iid = pd.read_csv(env_path)
-
-        # Now test ar1
-        self.data.uncertainty_options = {"noise_model": "ar1", "ar1_rho": None, "strict_convergence": False}
-        DE_MCMC_mode(self.data, seed=42)
-
-        with open(sidecar_path, 'r') as f:
-            sidecar_data = json.load(f)
-        self.assertEqual(sidecar_data['noise_model_used_for_this_run'], 'ar1')
+        self.assertIn('rho', sidecar_data)
         self.assertFalse(sidecar_data['rho_measured'])     # 10 measured days: too few pairs
-
-        env_ar1 = pd.read_csv(env_path)
-        # AR(1) will have a different width, typically wider or more structured, we just ensure it generated successfully
-        self.assertTrue(len(env_ar1) > 0)
+        self.assertGreater(len(pd.read_csv(env_path)), 0)
 
     def test_forward_mode_rho_priority(self):
         # Seeded chain so RK4 draws stay non-divergent while testing rho resolution.
@@ -137,12 +118,12 @@ class TestOptimization(unittest.TestCase):
         }
 
         # Branch 1: Explicit override
-        self.data.uncertainty_options = {"noise_model": "ar1", "ar1_rho": 0.8}
+        self.data.uncertainty_options = {"ar1_rho": 0.8}
         forward_mode(self.data)
         # We check stdout or assume it passes if no crash.
 
         # Branch 2: Own residuals
-        self.data.uncertainty_options = {"noise_model": "ar1", "ar1_rho": None}
+        self.data.uncertainty_options = {"ar1_rho": None}
         # has_obs is true by default in setUp
         forward_mode(self.data)
 

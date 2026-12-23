@@ -65,23 +65,21 @@ def test_least_squares_likelihood_counts_blocks_with_the_block_factor():
     residuals = np.full(700, -999.0)
     idx = np.arange(3, 700, 7)                      # one scored value per week
     residuals[idx] = rng.normal(0, 0.4, len(idx))
-    runs = [np.array([i]) for i in idx]
     n, sse = len(idx), float(np.sum(residuals[idx] ** 2))
     for rho in (0.0, 0.6, 0.93):
         factor = scored_error_variance_factor(idx, rho, 7)
         assert factor == pytest.approx(mean_error_variance_factor(rho, 7), rel=0.02)    # 100 consecutive weeks
         expected = -0.5 * n / factor * np.log(sse / n)
-        assert _least_squares_log_likelihood(residuals, rho, runs, 7) == pytest.approx(expected)
+        assert _least_squares_log_likelihood(residuals, rho, idx, 7) == pytest.approx(expected)
     # Daily scoring: n_eff = n / factor, close to n (1 - rho) / (1 + rho) for consecutive days.
     e = rng.normal(0, 0.4, 500)
-    runs = [np.arange(500)]
     rho = 0.8
     factor = scored_error_variance_factor(np.arange(500), rho)
     assert factor == pytest.approx((1 + rho) / (1 - rho), rel=0.01)
-    assert _least_squares_log_likelihood(e, rho, runs) == pytest.approx(-0.5 * 500 / factor * np.log(np.sum(e ** 2) / 500))
+    assert _least_squares_log_likelihood(e, rho, np.arange(500)) == pytest.approx(-0.5 * 500 / factor * np.log(np.sum(e ** 2) / 500))
 
 
-def _run_weekly(tmp_path, likelihood):
+def _run_weekly(tmp_path):
     import yaml
     from pyair2stream.io import read_calibration, read_Tseries
     from pyair2stream.model import aggregation, statis
@@ -89,7 +87,7 @@ def _run_weekly(tmp_path, likelihood):
     cfg = {"station_name": "S", "series": "c", "version": 3, "run_mode": "DE-MCMC", "random_seed": 1,
            "time_resolution": "1w", "prc": 0.6,
            "optimization": {"n_run": 30, "n_particles": 10, "mcmc_walkers": 8, "mcmc_steps": 2000},
-           "uncertainty_options": {"likelihood": likelihood, "strict_convergence": False},
+           "uncertainty_options": {"strict_convergence": False},
            "parameter_bounds": {"min": [0, 0, 0, -1, 0, 0, 0, -1], "max": [15, 1.5, 5, 1, 20, 10, 1, 5]},
            "paths": {"input_data": "data/switzerland/MAH_2369_calibration.csv", "output_dir": str(tmp_path / "o")}}
     path = tmp_path / "c.yaml"
@@ -102,22 +100,14 @@ def _run_weekly(tmp_path, likelihood):
     return json.load(open(tmp_path / "o" / "MCMC_chain_S_c_1w_meta.json"))
 
 
-def test_weekly_scoring_records_the_block_factor(tmp_path, capsys):
-    meta = _run_weekly(tmp_path, "least_squares")
+def test_weekly_scoring_records_the_block_factor(tmp_path):
+    meta = _run_weekly(tmp_path)
     assert meta["scoring_block_days"] == 7
     # From the spacing of the scored weeks (some weeks are not scored with prc 0.6): near the
     # factor for consecutive weeks.
     assert meta["likelihood_variance_factor"] == pytest.approx(mean_error_variance_factor(meta["rho"], 7), rel=0.15)
     # Much smaller than the daily factor for the same rho, which would over-widen the posterior.
     assert meta["likelihood_variance_factor"] < 0.5 * (1 + meta["rho"]) / (1 - meta["rho"])
-    assert "exact AR(1) likelihood treats" not in capsys.readouterr().out
-
-
-def test_weekly_scoring_with_the_exact_likelihood_warns(tmp_path, capsys):
-    meta = _run_weekly(tmp_path, "exact")
-    assert meta["scoring_block_days"] == 7
-    assert meta["likelihood_variance_factor"] is None
-    assert "exact AR(1) likelihood treats the scored errors as independent" in capsys.readouterr().out
 
 
 def test_scored_error_variance_factor_small_rho_and_exact_sum():

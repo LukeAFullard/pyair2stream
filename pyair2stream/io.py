@@ -16,7 +16,7 @@ import pandas as pd
 from typing import Tuple
 
 from .config import (
-    CommonData, theta_floor_of, zero_flow_ok, DEFAULT_NOISE_MODEL, DEFAULT_LIKELIHOOD, VALID_LIKELIHOODS, DEFAULT_RHO_TIMESCALE, VALID_RHO_TIMESCALES, ACTIVE_PARAMS, VALID_VERSIONS, VALID_RUN_MODES, VALID_INTEGRATORS,
+    CommonData, theta_floor_of, zero_flow_ok, REMOVED_UNCERTAINTY_OPTIONS, DEFAULT_RHO_TIMESCALE, VALID_RHO_TIMESCALES, ACTIVE_PARAMS, VALID_VERSIONS, VALID_RUN_MODES, VALID_INTEGRATORS,
     VALID_OBJECTIVES,
 )
 from .model import prepare_evaluation, check_nonpositive_discharge, STABILITY_MAX_GROWTH
@@ -93,6 +93,20 @@ def climatology_day(data: CommonData, i: int) -> int:
         month, day = int(data.date[i, 1]), int(data.date[i, 2])
         return (_dt.date(2000, month, day) - _dt.date(2000, 1, 1)).days
     return calendar_day_index(data, i)
+
+
+def _check_removed_options(uncertainty_options: dict) -> None:
+    """Refuse an uncertainty option that version 0.6.0 removed, unless it names what is now always used."""
+    for name, kept in REMOVED_UNCERTAINTY_OPTIONS.items():
+        if name not in uncertainty_options:
+            continue
+        value = uncertainty_options[name]
+        if value != kept:
+            raise ValueError(
+                f"uncertainty_options.{name}: '{value}' is not available. Version 0.6.0 removed this option, because "
+                f"the alternative gave ranges that were too narrow in tests (docs/ERROR_MODEL.md §7). Delete the "
+                f"line: every run now uses '{kept}'.")
+        print(f"Note: uncertainty_options.{name} is no longer an option (every run uses '{kept}'); you can delete it.")
 
 
 def _check_choice(name: str, value, allowed) -> None:
@@ -291,6 +305,9 @@ def read_calibration(config_file='config.yaml') -> CommonData:
         calib_par_best = calib_metadata.get('par_best')
         data.calib_theta_min = calib_metadata.get('theta_min')
         data.calib_theta_max = calib_metadata.get('theta_max')
+        # Not recorded by calibrations made before this was added: then nothing is checked.
+        last_measured = calib_metadata.get('last_measured_day')
+        data.calib_last_year = int(last_measured[:4]) if last_measured else None
 
     data.warmup_drop_days = int(config.get('warmup_drop_days', 15))
     data.min_segment_days = int(config.get('min_segment_days', 30))
@@ -317,13 +334,9 @@ def read_calibration(config_file='config.yaml') -> CommonData:
 
     # Parse uncertainty_options
     uncertainty_options = config.get('uncertainty_options') or {}
-    noise_model = uncertainty_options.get('noise_model', DEFAULT_NOISE_MODEL)
+    _check_removed_options(uncertainty_options)
     ar1_rho = uncertainty_options.get('ar1_rho', None)
 
-    if noise_model not in ["iid", "ar1"]:
-        raise ValueError(f"Invalid noise_model: '{noise_model}'. Must be 'iid' or 'ar1'.")
-    likelihood = uncertainty_options.get('likelihood', DEFAULT_LIKELIHOOD)
-    _check_choice('uncertainty_options.likelihood', likelihood, VALID_LIKELIHOODS)
     rho_timescale = uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE)
     _check_choice('uncertainty_options.rho_timescale', rho_timescale, VALID_RHO_TIMESCALES)
 
@@ -373,10 +386,6 @@ def read_calibration(config_file='config.yaml') -> CommonData:
         )
 
     data.uncertainty_options = {
-        "noise_model": noise_model,
-        # Whether the settings name the error model: a FORWARD run otherwise takes the chain's.
-        "noise_model_set": 'noise_model' in uncertainty_options,
-        "likelihood": likelihood,
         "rho_timescale": rho_timescale,
         "ar1_rho": ar1_rho,
         "prediction_interval": prediction_interval,
@@ -635,6 +644,24 @@ def take_prechecked(data: CommonData, filename) -> object:
     return None
 
 
+# How many calendar years after a calibration its ranges held about as often as within it, on 77 Swiss
+# rivers (validation/reports/CAMELS_CH_LATER_YEARS.md).
+MAX_YEARS_AHEAD = 5
+
+
+def warn_if_far_ahead(data: CommonData) -> None:
+    """Warn when a FORWARD run goes more than MAX_YEARS_AHEAD years past the calibration's measurements."""
+    if data.calib_last_year is None:
+        return
+    last = int(data.date[365:data.n_tot, 0].max())
+    if last - data.calib_last_year > MAX_YEARS_AHEAD:
+        print(f"Warning: this run goes to {last}, {last - data.calib_last_year} years after the last water temperature "
+              f"the model was calibrated on ({data.calib_last_year}). Rivers can warm more than the model expects: on "
+              f"77 Swiss rivers, ranges held clearly less often more than {MAX_YEARS_AHEAD} years after the "
+              "calibration. Calibrate with more recent years if you have them (USER_GUIDE.md §12, Predict only a "
+              "few years beyond the calibration).")
+
+
 def read_Tseries(data: CommonData, p: str, recompute_qmedia: bool = True) -> None:
     """
     Reads the time series data from a CSV file and replicates the first year.
@@ -775,6 +802,9 @@ def read_Tseries(data: CommonData, p: str, recompute_qmedia: bool = True) -> Non
         data.tt[0:365] = data.tt[365]
     elif data.calendar != 'standard' or not starts_jan1:
         data.tt[0:365] = data.tt[365:730]
+
+    if data.runmode == 'FORWARD' and p == 'c':
+        warn_if_far_ahead(data)
 
     # Initial Qmedia and DOY climatology calculations
     if recompute_qmedia:

@@ -33,8 +33,7 @@ def run(st, steps):
     from pyair2stream.optimization import DE_MCMC_mode
     tag = f"v15_long_chain_{st}"
     cfg = _calibration_config(st, tag, False, run_mode="DE-MCMC",
-                              uncertainty_options={"noise_model": "ar1", "likelihood": "least_squares",
-                                                   "strict_convergence": False})
+                              uncertainty_options={"strict_convergence": False})
     cfg["optimization"].update({"mcmc_walkers": MCMC_WALKERS, "mcmc_steps": steps})
     data = load(cfg, tag)
     t0 = time.time()

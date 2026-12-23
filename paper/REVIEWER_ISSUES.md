@@ -116,6 +116,15 @@ V18; the spread between rivers is not, and the margins, learned on earlier
 years, do not lift rivers whose later years shift. Report the run as
 exploratory (no criteria fixed in advance).
 
+**10b. "Whole years are off by more than an AR(1) allows."**
+Evidence: V18 and V20 part C (43 of 160 and 31 of 260 held-out yearly means beyond two
+standard deviations); V21: 90% ranges of season and yearly means held in 79% and 74% of
+held-out years as simulated, 90% with `scenario.correct_mean`; in later years 87% and 84%,
+and 96%. V21 fails its criterion (85–95%) by being slightly too wide.
+Answer: say that ranges of means over more than about a month come from the held-out years
+and not from the error model. V21's criteria were committed (b9611dd) before its full run;
+the approach itself was chosen knowing V18's yearly errors.
+
 **11. "Who chose the pass criteria?"**
 Evidence: V20's criteria (V19's) were fixed before any model was run on its 30
 rivers (`CHANGELOG.md`, Unreleased).
@@ -147,6 +156,22 @@ of days above a threshold (V18): it moves their mean, not their spread, and
 corrected counts below zero are set to zero.
 
 ## Use beyond the calibration data
+
+**14b. "Did you select the methods on the rivers you validate them on?"**
+Evidence: partly. V21 suggested a new range for counts of warm days on 56 rivers. Tested
+with criteria committed in advance on 77 Swiss rivers not used before for this
+(`validation/reports/CAMELS_CH_DAY_COUNTS.md`), it failed and was dropped. The same rivers
+confirm the corrected yearly peaks (88–91%) in held-out and later years.
+Answer: report the failed test. The corrections contain no constants fitted to our rivers;
+each user's own held-out years supply them.
+
+**14c. "How long does a calibration stay valid?"**
+Evidence: `validation/reports/CAMELS_CH_LATER_YEARS.md` (exploratory). Corrected 90% ranges of
+season means held in 88–89% of the first five later years and 71–80% after them, counts of
+warm days in 82–83% and 62–63%; 92% of rivers were warmer than predicted.
+Answer: state it as a main limitation, next to V10, and do not present long-range climate
+runs as forecasts with calibrated ranges. V20 and V21 have only a few later years per river,
+so their later-year results do not contradict this.
 
 **15. "Can the model be used for climate-change scenarios?"**
 Evidence: V10 fails: calibrated on the coolest or highest-flow third of the
@@ -208,9 +233,15 @@ Answer: as in the Discussion prompt.
   `validation/reports/CAMELS_CH.md` (notebook run of 2026-12-20 at 48861c1),
   not from the validation suite; rerun the notebook and
   `validation/camels_ch_regional.py` with the release submitted.
-- Rerun `validation/run_all.py` (4 to 5 hours) on the release submitted. Known change since
-  156559e: V18's 80% range of corrected day counts goes from 65.2% to 64.4% (counts are now
-  kept at or above zero); its result does not change.
+- `validation/run_all.py` was rerun in full at 4aa22b7 (2026-12-23), after `noise_model:
+  "iid"`, `likelihood: "exact"` and the significance column were removed. Every verdict is as at
+  844943b. V4 has no cases B, C and D any more, and case A now uses the default error model (its
+  90% parameter ranges held 92% of the time). V5 compares with independent errors
+  (`ar1_rho: 0`). For the removed options, cite the V4 and V5 reports at 5c6f058
+  (`docs/ERROR_MODEL.md` §7). Rerun it (about 6 hours) only if `pyair2stream/` changes before
+  the release.
+- Add V21 (season and yearly means) to the table of checks and to the results; both files
+  still describe 20 checks.
 - Turn the `\prompt{}` blocks of both files into text.
 - Figures: `main.tex` (4 figures) and `supplement.tex` (11) include the
   copies in `paper/figures/`. After any rerun,

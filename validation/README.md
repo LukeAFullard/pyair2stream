@@ -1,143 +1,247 @@
-# Validation
+# Validation: does pyair2stream work?
 
-This folder holds the evidence that pyair2stream is correct and that its results
-can be relied on. [REPORT.md](REPORT.md) summarises every check, and each check
-has a full report in [reports/](reports/) (question, method, pass criterion,
-figures, tables and what the result means).
+This page summarises the evidence that pyair2stream computes what it claims, and shows
+how far its predictions and uncertainty ranges can be trusted. It is written for users.
+The details are in the [full report](REPORT.md) and in one report per check in
+[reports/](reports/).
 
-Every check runs the package the way a user would, through its configuration
-files and run modes. Each check states its question, method and pass criterion
-before its result.
+There are 21 checks, V1 to V21. Each one states its question, method and pass criteria
+before its result, and runs the package as a user would.
 
-## What is checked
+**Contents:** [In brief](#in-brief) · [Where it falls short](#where-it-falls-short) · [What was found](#what-was-found) · [All 21 checks](#all-21-checks) · [Running the suite](#running-the-suite) · [Data](#data)
 
-| Check | Question | Why it matters |
+## In brief
+
+- **The software matches the original.** It gives the same results as the original
+  Fortran program and reproduces the results of three published studies.
+- **The model predicts new years well.** Its typical daily error is about 0.7 °C on
+  three Swiss rivers and 1.0 °C on 23 rivers in British Columbia (medians, version 8).
+  For daily temperatures it beats every regression tried on 23 of 26 rivers.
+- **Its uncertainty ranges are nearly right for single days,** and slightly too narrow
+  for monthly means. An optional margin, measured at your own site, corrects this.
+- **Yearly peaks need a correction,** which the package provides.
+- **Rivers differ.** These are averages over rivers, so test the model on your own data.
+
+## Where it falls short
+
+Six checks miss at least one of their criteria. This is what that means for you:
+
+| Check | What was missed | What to do |
 |---|---|---|
-| V1 | Does it compute the same temperatures as the original Fortran program, on real, variable inputs? Does it compute the same calibration score, from the same weekly and monthly averages, also when the record has gaps? | Shows the model equations, solution schemes and scoring were translated correctly. |
-| V2 | Given the published parameters, does it reproduce the published model errors for every model version on three Swiss rivers? Does its own calibration, done the way the paper did it, fit at least as well (judged by the original program too) and find the published parameters? Do the published parameters lie inside its uncertainty intervals? | Ties the package to the peer-reviewed results of Piccolroaz et al. (2016). |
-| V3 | When data are made by the model itself from known parameters, does calibration recover them well enough to predict other years? | Only with a known truth can we tell whether calibration finds the right answer. |
-| V4 | Do the 90% uncertainty intervals contain the truth about 90% of the time, with each likelihood the package offers, with ρ (error persistence) measured over days or over weeks, and when calibrating on weekly means? Do intervals at 50%, 80%, 95% and 99% hold too? When each year's errors are shifted by a different amount, as on real rivers, do the parameter intervals and the ranges of paired scenario differences still hold? | An interval is only useful if its stated confidence is honest, at the level the user asks for. |
-| V5 | On real rivers, how well does a calibrated model predict years it has not seen, compared with simple alternatives? Do its intervals contain about 90% of real measurements, for single days and for 7-day means, and are they centred on the best fit? How do intervals at other levels (50-99%) do? | Tests the whole approach on real data, not only the code. |
-| V6 | How accurate are the numerical schemes, does the package stop runs that go wrong, and does the choice of stable scheme matter? | Rules out numerical error as a source of wrong answers. |
-| V7 | Do gaps in the water or air temperature record bias the result? | Real records have gaps. |
-| V8 | Does the documented workflow reproduce the calibration exactly? Do scenario comparisons and threshold counts give exact answers where the answer is known? | The tools used to reach a conclusion must be exact. |
-| V9 | When the package gives a chance that a yearly statistic (highest daily mean, highest 7-day mean, days above a threshold) exceeded a limit, does that happen as often as it says? On real rivers, do these chances beat going by past years? | This is the answer to a compliance question. |
-| V10 | Calibrated only on the coolest (or highest-flow) years, does the model still predict the warmest (or lowest-flow) years, and do its intervals hold? | Limits are breached, and scenarios extrapolate, in exactly those years. |
-| V11 | Over many years not used for calibration, do the predicted ranges of yearly statistics hold? Why not, when they do not? Does the cross-validated correction make them hold? | The answer to a compliance question must carry the confidence it states. |
-| V12 | Cross-validation hides a year's water temperatures and keeps its air temperature and discharge. Would hiding those inputs too, leaving a buffer around the year, or calibrating on earlier years only change what it reports? | The cross-validation is the evidence for every check of predictions in new years; its design must not flatter the model. |
-| V13 | Given the parameters of the first air2stream paper (Toffolon and Piccolroaz, 2015), does it reproduce that paper's errors, and with which numerical scheme? Does its calibration with that scheme return those parameters? | A second published benchmark, from the model's authors, on the same data. |
-| V14 | In years not used for calibration, do the prediction intervals hold on the days predicted to be hottest and on the days with the hottest air? | Limits are breached on the hottest days. |
-| V15 | Given the parameters and inputs an independent group published for 23 rivers in British Columbia (Callahan and Moore, 2025), does it compute their simulated water temperatures, day by day? Does its own calibration fit at least as well? | Results from other people, rivers and climates, including the 2021 heat dome, compared in full rather than by a summary error. |
-| V16 | Calibrated on 1, 2, 3, 5 or 10 years of data, how much worse does the model predict other years than when calibrated on the whole record? | Users plan how long to measure, or hold only a short record. |
-| V17 | Does air2stream predict years it was not calibrated on better than regressions of water temperature on air temperature (same day, averaged, S-curve, with discharge), fitted on the same years? On the 3 Swiss and 23 British Columbia rivers, by daily error, 7-day means, yearly peaks, hot days and the 2021 heat dome. | A regression is quicker and needs no special software; the model must earn its extra effort. |
-| V18 | On 23 British Columbia rivers that played no part in developing the error model, do the prediction intervals hold at their stated levels, for days, 7-day and 30-day means, in the later years 2021-2022 and in years held out by cross-validation? Do the corrected ranges of yearly statistics hold? Does the default ρ do better over several weeks than ρ from consecutive days? | The error model's persistence rule was chosen on the Swiss rivers; evidence from rivers it was not tuned on shows whether it generalises. |
-| V19 | Do the optional conformal margins, which widen an interval by how far held-out years' measurements fell outside it, make the intervals hold at their stated levels on the 23 British Columbia rivers, where they were too narrow, and leave them holding on the 3 Swiss rivers? For days, 7-day and 30-day means, in later years and in held-out years. | A correction must fix intervals that are too narrow without making good ones too wide. |
-| V20 | With the method frozen after V19 and the pass criteria written down first, do the intervals hold, without and with the conformal margins, on 30 rivers of the north-eastern United States chosen by a fixed rule and never used to develop or correct the method? | A method tuned and corrected on the rivers it is judged on can look better than it is; one run on new rivers, judged by criteria fixed in advance, cannot. |
+| [V5](REPORT.md#v5) | On some rivers, 95% and 99% daily ranges were too narrow in later years (they held on 91–95% and 95–99.5% of days). On the Rhône, version 5's 90% ranges held on 84.8% of days. | Report 90% ranges, or check higher levels at your site. |
+| [V9](REPORT.md#v9) | For version 5, the probability that a yearly peak exceeded a limit was no better than going by past years. Version 8's was better. | Use version 8 for yearly peaks, and correct them. |
+| [V10](REPORT.md#v10) | On the Rhône, whose summer temperature depends on flow, version 5 did not beat simple alternatives. One of its uncertainty runs did not converge. | Use version 7 or 8 where flow matters. |
+| [V14](REPORT.md#v14) | On the hottest days of the Swiss rivers, version 5's 90% ranges held on only 83–84% of days. Version 8's held on 91%. | Use version 8 for questions about hot days. |
+| [V18](REPORT.md#v18) | In British Columbia, 90% ranges held on 85% of 30-day means in later years and 82% in held-out years, and 95% ranges on 92% of days. Corrected 90% ranges held for the highest daily mean in 81% of years, and for days above a threshold in 76%. | Use the conformal margins for ranges. Treat the single hottest day and counts of warm days with caution. |
+| [V21](REPORT.md#v21) | In later years, corrected 90% ranges for the mean of a season or a year held in 96% of cases, just above the accepted 95%: they are slightly too wide. | Use them all the same. Ranges taken straight from the simulations are too narrow (74–87%). |
 
-## Running it
+Other limits seen in the checks:
 
-From the repository root, with the package and `openpyxl` installed (`pip install -e ".[examples]"`):
+- 99% daily ranges are too narrow, because real errors are sometimes larger than the
+  error model allows (V5, V11).
+- Calibrating on weekly or monthly means needs the minimum of `a2` and `a3` set to 0
+  (V4).
+- Errors are largest just below large lakes, which the model does not represent
+  ([CAMELS-CH](reports/CAMELS_CH.md)).
+- A calibration ages. On 77 Swiss rivers, ranges for season means, yearly means and counts
+  of warm days held clearly less often from about 6 years after the calibration
+  ([report](reports/CAMELS_CH_LATER_YEARS.md)). Calibrate with recent years.
+- The checks cannot show that the model suits *your* river. Calibrate on some years and
+  test on others, as the [examples](../examples/README.md) do.
+
+## What was found
+
+### The software
+
+- **Same as the Fortran** (V1). Water temperatures agree to 5×10⁻⁶ °C, the precision of
+  the Fortran's printed output, for every model version and solution method. Calibration
+  scores and weekly and monthly averages agree too, with and without gaps.
+- **Reproduces published studies.** All 30 published errors in each of the original
+  authors' 2015 and 2016 papers (V13, V2), and an independent group's daily simulations
+  for 23 rivers in British Columbia (V15). One of that group's 46 series matches only
+  when a date error in their run is repeated.
+  [PUBLISHED_RESULTS.md](../docs/PUBLISHED_RESULTS.md) has the details and the errors
+  found in those studies.
+- **Finds a known answer** (V3). On data made from known parameters, predictions for
+  other years are within 0.04 °C of the truth.
+- **Exact tools** (V8). Scenario differences and threshold counts are exact where the
+  answer is known.
+- **Numerically sound** (V6). The default method is within 0.04–0.10 °C (RMS) of the
+  equation's exact solution, and calibrating with the other stable method changes
+  predictions by less than 0.03 °C. Unstable runs are stopped.
+- **Copes with gaps** (V7). With 9 patterns of missing data, predictions stayed within
+  0.03–0.06 °C of a known truth.
+
+### Predictions for new years
+
+- **Better than a regression** (V17). In years not used for fitting, version 8's median
+  daily error was 0.74 °C on the Swiss rivers (best regression 0.89 °C) and 0.96 °C in
+  British Columbia (1.17 °C). For yearly peaks and the hottest days its lead was
+  smaller: it did better on 13 and 16 of the 23 British Columbia rivers, and on the
+  Swiss yearly peaks a straight line on air temperature did about as well.
+- **Warmer or lower-flow years** (V10). Calibrated on the coolest or highest-flow years,
+  the model predicted the warmest or lowest-flow years at most 0.07 °C worse than when
+  calibrated on average years.
+- **Short records** (V16). Any 3 consecutive years predicted later years almost as well
+  as the whole record of 7 to 21 years (median error at most 0.03 °C larger). One
+  unusual year could make predictions up to 0.18 °C worse.
+
+### Uncertainty ranges
+
+How often 90% ranges contained the measured value in later years, not used for
+calibration, without and with the optional
+[margins](../docs/UNCERTAINTY.md#widening-a-range-that-is-too-narrow) (95% confidence
+intervals in brackets):
+
+| Rivers | Days, without | Days, with | 30-day means, without | 30-day means, with |
+|---|---|---|---|---|
+| 3 Swiss rivers (V19) | 87.8% | 88.9% (85–93%) | 89.9% | 89.8% (85–95%) |
+| 23 in British Columbia (V18, V19) | 86.9% (82–91%) | 90.7% (86–94%) | 84.8% (77–92%) | 92.1% (86–97%) |
+| 30 in the north-eastern United States (V20) | 90.8% (89–93%) | 91.9% (90–94%) | 90.7% (87–94%) | 93.0% (90–96%) |
+
+*Later years: rivers whose uncertainty run converged (17 of the 23 in British Columbia,
+29 of the 30 in the United States).*
+
+- **V20 is the strongest test.** The method was frozen and the pass criteria written
+  down before any model was run on those rivers, which were chosen by a fixed rule. With
+  the margins, every criterion was met. Without them, 95% ranges in held-out years held
+  on 91.9% of days and 91.1% of 30-day means, just short of the accepted 92.5%.
+- **Single rivers vary.** With the margins, a new river's 90% ranges are expected to
+  hold on about 88–98% of days in the United States region and 88–97% in British
+  Columbia, but 83–95% on 81 Swiss rivers.
+- **When the model is exactly right,** 90% ranges held on 89–91% of days, and 90%
+  parameter ranges contained the true values 92–98% of the time (V4). If each year's
+  errors were also shifted at random, as real years seem to be, ranges for 30-day means
+  held only 83–85% of the time.
+- **The test itself is fair** (V12). Hiding a year's air temperature and flow as well as
+  its water temperature changed no year's error by more than 0.01 °C.
+
+### Means of whole seasons and years
+
+Whole years run warmer or colder than the model, by more than its simulations allow. Over
+the rivers of all three regions, 90% ranges taken straight from the simulations held in
+79% of held-out years for the mean of the warmest four months and 74% for the yearly mean.
+[Ranges from the held-out years](../docs/UNCERTAINTY.md#7-weekly-means-yearly-peaks-days-above-a-limit)
+held in 90% of both. In later years the shares were 87% and 84%, and 96% of both (V21).
+
+### Yearly peaks and probabilities
+
+- The model can be consistently too warm or too cool on the hottest days. Uncorrected
+  90% ranges for yearly statistics held in 73–92% of years on the Swiss rivers. After
+  the [correction](../docs/UNCERTAINTY.md#9-correcting-yearly-statistics) they held in
+  85–94% (V11).
+- When the model is exactly right, stated probabilities come true as often as stated
+  (V9).
+
+### 81 Swiss rivers (exploratory)
+
+With default settings, on every CAMELS-CH river with at least 3 complete years, the
+median error in held-out years was 0.87 °C, and 90% ranges held on 87.5% of days
+(85.7–89.2%), with or without margins. On 33 rivers they held on less than 88%. No
+criteria were fixed in advance, so this is not one of the 21 checks. See
+[reports/CAMELS_CH.md](reports/CAMELS_CH.md).
+
+### 77 Swiss rivers: counts of warm days, and later years
+
+A test outside the suite, with criteria fixed in advance, on rivers that played no part in
+developing the methods. It asked whether counts of warm days should take their spread from
+the held-out years, as season means do, an idea that V21 had suggested. **It failed, and the
+idea was dropped.** In later years its 90% ranges held in 75% of cases, and those of the
+present correction in 76%. Ranges of yearly peaks held in 88–91%, in held-out and later years
+alike. See [reports/CAMELS_CH_DAY_COUNTS.md](reports/CAMELS_CH_DAY_COUNTS.md).
+
+The reason for the poor later years was looked for afterwards: the rivers warmed more than
+the model predicted, and the ranges held less often the more years had passed since the
+calibration. See [reports/CAMELS_CH_LATER_YEARS.md](reports/CAMELS_CH_LATER_YEARS.md).
+
+## All 21 checks
+
+| Check | Question | Result |
+|---|---|---|
+| [V1](REPORT.md#v1) | Same temperatures and scores as the original Fortran? | pass |
+| [V2](REPORT.md#v2) | Reproduces Piccolroaz et al. (2016)? | pass |
+| [V3](REPORT.md#v3) | Does calibration recover a known truth? | pass |
+| [V4](REPORT.md#v4) | Do the ranges hold as often as stated on synthetic data, at every level? | pass |
+| [V5](REPORT.md#v5) | How well are later years predicted on real rivers, and do the ranges hold? | **fail** |
+| [V6](REPORT.md#v6) | Are the numerical methods accurate, and are runs that go wrong stopped? | pass |
+| [V7](REPORT.md#v7) | Do gaps in the record bias the result? | pass |
+| [V8](REPORT.md#v8) | Do the workflow and scenario tools give exact answers? | pass |
+| [V9](REPORT.md#v9) | Do stated probabilities for yearly statistics come true, and beat going by past years? | **fail** |
+| [V10](REPORT.md#v10) | Are warmer or lower-flow years than those calibrated on still predicted? | **fail** |
+| [V11](REPORT.md#v11) | Do ranges of yearly statistics hold, before and after the correction? | pass |
+| [V12](REPORT.md#v12) | Does the design of the cross-validation flatter the model? | pass |
+| [V13](REPORT.md#v13) | Reproduces Toffolon and Piccolroaz (2015)? | pass |
+| [V14](REPORT.md#v14) | Do the ranges hold on the hottest days? | **fail** |
+| [V15](REPORT.md#v15) | Reproduces the simulations of Callahan and Moore (2025), day by day? | pass |
+| [V16](REPORT.md#v16) | How many years of data does a calibration need? | pass |
+| [V17](REPORT.md#v17) | Is the model better than a regression on air temperature? | pass |
+| [V18](REPORT.md#v18) | Do the ranges hold on 23 rivers not used to develop the error model? | **fail** |
+| [V19](REPORT.md#v19) | Do the conformal margins fix ranges that are too narrow, without spoiling good ones? | pass |
+| [V20](REPORT.md#v20) | Does the frozen method hold on 30 new rivers, with criteria fixed in advance? | pass |
+| [V21](REPORT.md#v21) | Do ranges for the mean of a whole season or year hold? | **fail** |
+
+## Running the suite
+
+From the repository's top folder:
 
 ```bash
-python validation/run_all.py            # full suite, several hours on 4 cores
-python validation/run_all.py --quick    # reduced version of every check, about 2 minutes
+pip install -e ".[examples]"
+```
+
+```bash
+python validation/run_all.py --quick    # a reduced version of every check, about 2 minutes
+```
+
+```bash
+python validation/run_all.py            # the full suite, about 6 hours on 4 cores
+```
+
+```bash
 python validation/run_all.py --only V2 V6
 ```
 
-With `--only`, the other checks keep their reports from the earlier run.
-`REPORT.md` then names the run each report comes from. In the committed
-report (4 cores), the checks took about 5 hours in all: V18 about 1 hour 25
-minutes, V4 about 50 minutes, V15 and V2 about 40 minutes each, V20 about half an
-hour, V9 and V12 about a quarter of an hour each, and every other check under 10 minutes (each
-check's report gives its run time). V19 reuses V18's runs when it runs after
-V18 with the same code (4 minutes); on its own it repeats them. Where jobs are limited in length, run the suite in parts with
-`--only`. V15 and V18, the longest checks, save each station's results in `work/v15_cache/` and `work/v18_cache/` as they go. If it is
-stopped, running it again reuses them, but only if the code of the package
-and of the suite is exactly the same; its report then says how many were
-reused.
+- **V1 needs `gfortran`** and the Fortran source (`git submodule update --init`).
+  Without them it is reported as not run.
+- **The quick run** (also run by CI) shows that every check works. It uses too few cases
+  to judge coverage: V4 and V14 report it without judging, and V5 leaves its interval
+  part out.
+- **What it writes:** `REPORT.md`, `reports/`, `results/` (every table as CSV) and
+  `figures/`. Do not edit these by hand. Scratch files go to `work/`, which is not kept.
+- **`--only`** keeps the other checks' earlier reports. `REPORT.md` says which run each
+  comes from.
+- **Run times.** V18 takes about an hour and a half, V15 about an hour, V4 and V2
+  about 50 minutes each, V20 about half an hour, V9, V12 and V21 about a quarter of an
+  hour each, and the others under 10 minutes. V19 takes 4 minutes after V18; on its own it
+  repeats V18's runs. V15 and V18 save each station's results as they go, and resume if
+  stopped, provided the code has not changed.
 
-`v15_long_chain.py` is not part of the suite: it reruns V15's DE-MCMC for one
-station with a higher step limit (`python validation/v15_long_chain.py 08KH006
---steps 500000`, about half an hour) and writes `reports/V15_long_chain.md`.
+**Will I get the same numbers?** Yes, with the same software versions on the same kind
+of processor, because every random step is seeded. There are two exceptions. On another
+processor the last digits can differ, and the MCMC checks amplify that slightly. And in
+V2 parts D and E the original Fortran calibrates, which seeds its random numbers from
+the clock. A rerun of the full suite reproduced every other table exactly.
 
-`camels_ch_regional.py` is not part of the suite either, and is not judged: it
-summarises a run of
-[`notebooks/colab_camels_ch_assessment.ipynb`](../notebooks/colab_camels_ch_assessment.ipynb)
-on the 81 CAMELS-CH rivers with water temperature and at least 3 complete
-years (`python validation/camels_ch_regional.py <the notebook's results
-folder>`, seconds; the notebook itself takes about 3 hours on 4 cores). It
-writes `reports/CAMELS_CH.md`, `results/CAMELS_CH_*.csv` and
-`figures/CAMELS_CH_regional.png`. Its 90% intervals held on 87.5% of held-out
-days, inside the range of V5 and V18, but coverage varied between rivers more
-than in V20 (a new river 83–95%, against 88–98%).
+**These scripts are not part of the suite.** A run of the suite keeps their reports:
 
-V1 needs `gfortran` and the Fortran source (`git submodule update --init`).
-Without them, V1 is reported as not run.
-
-The run rewrites `REPORT.md`, `reports/` (one report per check), `results/`
-(every table as CSV) and `figures/`. Scratch files go to `work/`, which is not
-kept.
-
-**Will I get the same numbers?** Every random step is seeded. So a rerun with
-the same software versions, on the same kind of processor, gives the same
-numbers. The report records the versions used. There are two exceptions:
-
-- The model is compiled for the processor it runs on. On another processor,
-  the last digits of a calculation can differ. The MCMC checks amplify such
-  small differences, so their results then differ by a small random amount.
-- In V2 parts D and E, the original Fortran program calibrates. It seeds its
-  random numbers from the clock, so those runs differ every time. (Part D
-  shows this.)
-
-A rerun of the full suite reproduced every other table exactly.
-
-**The quick run** (`--quick`, also run by CI) checks that every check runs. It
-uses only a few replicates or years, which is too few to judge coverage. So in
-the quick run, V4 and V14 report their coverage without judging it, and V5
-leaves out its interval part (B).
+- `v15_long_chain.py` reruns V15's uncertainty run for one station with a higher step
+  limit (`python validation/v15_long_chain.py 08KH006 --steps 500000`, about half an
+  hour) and writes `reports/V15_long_chain.md`.
+- `camels_ch_regional.py` summarises a run of the [CAMELS-CH
+  notebook](../notebooks/colab_camels_ch_assessment.ipynb) (`python
+  validation/camels_ch_regional.py <the notebook's results folder>`, seconds; the
+  notebook itself takes about 3 hours on 4 cores). It writes `reports/CAMELS_CH.md`,
+  `results/CAMELS_CH_*.csv` and `figures/CAMELS_CH_regional.png`.
+- `camels_ch_day_counts.py` tests ranges for counts of warm days on 77 rivers of the same
+  data (`python validation/camels_ch_day_counts.py <folder for the downloads>`; downloads
+  430 MB, then about 15 minutes on 4 cores). `camels_ch_later_years.py` then groups its
+  later years by the time since calibration (seconds).
 
 ## Data
 
-Most checks use the three Swiss rivers in [`data/switzerland/`](../data/switzerland/README.md),
-with the published parameters and model errors of Piccolroaz et al. (2016) and
-of Toffolon and Piccolroaz (2015). V15, V17, V18 and V19 use the 23 British Columbia streams of
-Callahan and Moore (2025) in [`data/british_columbia/`](../data/british_columbia/README.md),
-from their published dataset (https://doi.org/10.5281/zenodo.14502248, CC BY
-4.0). V20 uses 30 USGS gauges of the north-eastern United States in
-[`data/usa_northeast/`](../data/usa_northeast/README.md), with water temperature
-and discharge from the USGS National Water Information System and air
-temperature from Daymet, chosen by the rule in its `download.py`. Each README gives the sources, periods and licence. The errors found in
-the three publications are documented in
-[docs/PUBLISHED_RESULTS.md](../docs/PUBLISHED_RESULTS.md).
+| Rivers | Used by | Source |
+|---|---|---|
+| [3 in Switzerland](../data/switzerland/README.md) | most checks | distributed with the original air2stream, with the published parameters and errors |
+| [23 in British Columbia](../data/british_columbia/README.md) | V15, V17, V18, V19, V21 | Callahan and Moore (2025), https://doi.org/10.5281/zenodo.14502248, CC BY 4.0 |
+| [30 in the north-eastern United States](../data/usa_northeast/README.md) | V20, V21 | USGS National Water Information System and Daymet, chosen by the rule in `download.py` |
 
-## What this does and does not show
-
-It shows that:
-
-- the software computes what it claims to;
-- calibration finds the right answer when one is known;
-- the uncertainty ranges and probabilities hold as often as they state, when
-  the model is right (V4, V9), including the parameter intervals and the
-  ranges of paired scenario differences when each year's errors are shifted
-  by a different amount (V4, cases L and M);
-- with the conformal margins, intervals hold on rivers never used to develop
-  or correct the method, judged by criteria fixed before the run (V20).
-
-It also shows how well the model does on real rivers, and where the approach
-falls short there:
-
-- Ranges for new years are slightly too narrow (V5, V18), above all for
-  30-day means; the conformal margins correct this (V19, V20).
-- The model can be too warm on the hottest days. So uncorrected ranges for
-  yearly statistics miss more often than stated. The cross-validated
-  correction largely fixes this (V9, V11).
-- 99% daily ranges are too narrow, because real errors are sometimes larger
-  than the error model allows (V5, V11).
-- A version without discharge does not suit a river like the Rhône (V5, V9,
-  V10). Its ranges also do not hold on the hottest days (V14).
-- Calibrating on weekly or monthly means needs bounds that keep `a2` and `a3`
-  at 0 or above (V4).
-
-It does not show that the model suits your river. Check that with your own
-data: calibrate on some years and test on others, as V5 does and as the
-examples show.
+Each folder's README gives the sources, periods and licence.

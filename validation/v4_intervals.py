@@ -25,30 +25,25 @@ from common import (DE_SETTINGS, WORK, Result, Section, Timer, load, mean_discha
                     INK2, LIGHT_GREY, LEVELS, binomial_range, coverage_by_level)
 from v3_recovery import SIGMA, RHO, noise, observe, truth_series, year_offsets
 
-# (label, true version, noise in the data, error model of the likelihood, replicates full / quick).
-# Error model: "iid", "ar1" (exact AR(1) likelihood) or "ar1-ls" (least-squares likelihood with the
-# effective sample size, AR(1) noise in the predictions). Cases E and F use the same synthetic data as
-# B and D (DATA_SEED), so the two AR(1) likelihoods are compared on identical data.
+# (label, true version, noise in the data, settings of the calibration, replicates full / quick).
+# Settings: "default", or changes to it, joined by "-": "daily" (rho_timescale daily), "1w" (weekly scoring),
+# "pos" (bounds that keep a2 and a3 at least 0). There are no cases B, C and D: they tested the exact AR(1)
+# likelihood and independent errors, which version 0.6.0 removed (docs/ERROR_MODEL.md §7).
 CASES = [
-    ("A: version 5, iid noise, iid model", 5, "iid", "iid", 30, 0),
-    ("B: version 5, AR(1) noise, exact ar1 likelihood", 5, "ar1", "ar1", 30, 0),
-    ("C: version 5, AR(1) noise, iid model (mis-specified)", 5, "ar1", "iid", 30, 0),
-    ("D: version 8, AR(1) noise, exact ar1 likelihood", 8, "ar1", "ar1", 12, 0),
-    ("E: version 5, AR(1) noise, least-squares likelihood", 5, "ar1", "ar1-ls", 30, 3),
-    ("F: version 8, AR(1) noise, least-squares likelihood", 8, "ar1", "ar1-ls", 30, 0),
-    ("G: version 5, AR(1) noise, least squares, rho from consecutive days", 5, "ar1", "ar1-ls-daily", 30, 0),
-    ("H: version 5, fast + slow noise, least squares (mis-specified noise)", 5, "two-part", "ar1-ls", 30, 0),
-    ("I: version 5, fast + slow noise, least squares, rho from consecutive days (mis-specified noise)", 5,
-     "two-part", "ar1-ls-daily", 30, 0),
-    ("J: version 5, AR(1) noise, least squares, weekly scoring (time_resolution 1w), authors' bounds", 5, "ar1",
-     "ar1-ls-1w", 30, 0),
-    ("K: as J, with a2 and a3 at least 0", 5, "ar1", "ar1-ls-1w-pos", 30, 0),
-    ("L: version 5, AR(1) noise plus a yearly offset, least squares (mis-specified noise)", 5, "ar1+year",
-     "ar1-ls", 30, 0),
-    ("M: version 8, AR(1) noise plus a yearly offset, least squares (mis-specified noise)", 8, "ar1+year",
-     "ar1-ls", 30, 0),
+    ("A: version 5, independent noise", 5, "iid", "default", 30, 0),
+    ("E: version 5, AR(1) noise", 5, "ar1", "default", 30, 3),
+    ("F: version 8, AR(1) noise", 8, "ar1", "default", 30, 0),
+    ("G: version 5, AR(1) noise, rho from consecutive days", 5, "ar1", "daily", 30, 0),
+    ("H: version 5, fast + slow noise (mis-specified noise)", 5, "two-part", "default", 30, 0),
+    ("I: version 5, fast + slow noise, rho from consecutive days (mis-specified noise)", 5,
+     "two-part", "daily", 30, 0),
+    ("J: version 5, AR(1) noise, weekly scoring (time_resolution 1w), authors' bounds", 5, "ar1", "1w", 30, 0),
+    ("K: as J, with a2 and a3 at least 0", 5, "ar1", "1w-pos", 30, 0),
+    ("L: version 5, AR(1) noise plus a yearly offset (mis-specified noise)", 5, "ar1+year", "default", 30, 0),
+    ("M: version 8, AR(1) noise plus a yearly offset (mis-specified noise)", 8, "ar1+year", "default", 30, 0),
 ]
-# Cases on identical synthetic data: E, G, J, K as B; F as D; I as H.
+# Cases on identical synthetic data: E, G, J, K; and H, I (the letters set the random seeds: B and D were
+# the first cases on the data of E and F).
 DATA_SEED = {"E": "B", "F": "D", "G": "B", "I": "H", "J": "B", "K": "B"}
 # The yearly offset of cases L and M: one normal value per calendar year, added to the AR(1) noise. Its
 # size, 0.36 sigma, is the median excess of the yearly mean errors over what the error model allows,
@@ -76,14 +71,14 @@ POSITIVE_BOUNDS = {"min": [-5, 0, 0, -1, 0, 0, 0, -1], "max": AUTHORS_BOUNDS["ma
 PI_RANGE = (0.87, 0.93)     # accepted mean coverage of the 90% prediction interval
 LEVEL_TOLERANCE = 0.03      # every tested level: accepted mean coverage within 3 points of nominal (as 87-93%)
 PAR_MIN = 0.78              # accepted pooled coverage of the 90% parameter intervals (not clearly below 0.9)
-PAR_REQUIRED = ("A", "B", "E", "F", "G", "K")   # cases whose parameter intervals must meet PAR_MIN (see notes)
+PAR_REQUIRED = ("A", "E", "F", "G", "K")   # cases whose parameter intervals must meet PAR_MIN (see notes)
 N_JACKKNIFE = 12            # replicates per version for the cross-validation parameter intervals
 JACKKNIFE_VERSIONS = (3, 4, 5, 7, 8)
 JACKKNIFE_OK = 0.80         # a version's jackknife intervals count as dependable at this coverage or more
 
 
 def replicate(args):
-    label, version, noise_kind, model_noise, r = args
+    label, version, noise_kind, settings, r = args
     from pyair2stream.optimization import DE_MCMC_mode, forward_mode
     tag = f"v4_{label[0]}_{r}"
     folder = os.path.join(WORK, tag)
@@ -98,16 +93,13 @@ def replicate(args):
     src_v.assign(T_water=observe(truth_v, synthetic_noise(src_v.Date, noise_kind, rng))).to_csv(val_csv, index=False)
 
     out = os.path.join(folder, "out")
-    bounds = POSITIVE_BOUNDS if model_noise.endswith("-pos") else AUTHORS_BOUNDS
+    bounds = POSITIVE_BOUNDS if "pos" in settings else AUTHORS_BOUNDS
     cfg = {"version": version, "integrator": "CRN", "run_mode": "DE-MCMC", "objective_function": "NSE",
            "random_seed": r + 1, "Qmedia": q_cal, "parameter_bounds": bounds,
            "optimization": {"n_run": 300, "n_particles": 15, "mcmc_walkers": 32, "mcmc_steps": 20000},
-           "uncertainty_options": {"noise_model": "iid" if model_noise == "iid" else "ar1",
-                                   "likelihood": "least_squares" if model_noise.startswith("ar1-ls") else "exact"},
+           "uncertainty_options": {"rho_timescale": "daily" if settings == "daily" else "weekly"},
            "paths": {"input_data": cal_csv, "output_dir": out}}
-    if model_noise.endswith("-daily"):
-        cfg["uncertainty_options"]["rho_timescale"] = "daily"
-    time_res = "1w" if "-1w" in model_noise else "1d"
+    time_res = "1w" if "1w" in settings else "1d"
     cfg["time_resolution"] = time_res
     data = load(cfg, tag)
     try:
@@ -127,7 +119,7 @@ def replicate(args):
 
     fcfg = {"version": version, "integrator": "CRN", "run_mode": "FORWARD", "Qmedia": q_cal,
             "parameters_forward": [float(x) for x in data.par_best],
-            "uncertainty_options": {"noise_model": "iid" if model_noise == "iid" else "ar1", "save_ensemble": True},
+            "uncertainty_options": {"save_ensemble": True},
             "forward_options": {"enable_prediction_intervals": True,
                                 "mcmc_chain_path": os.path.join(out, f"MCMC_chain_S_c_{time_res}.csv"),
                                 "n_samples": 1000, "random_seed": r + 1},
@@ -230,18 +222,17 @@ def implausible(data):
 
 
 def sampler_crosscheck(r):
-    """Re-run the calibration of case-D replicate r with a different sampler (emcee's stretch move,
+    """Re-run the calibration of case-F replicate r with a different sampler (emcee's stretch move,
     run to 100 autocorrelation times) and compare the 90% parameter intervals with the ones from
     the package's sampler. Restores the package afterwards (worker processes are reused)."""
     import emcee
     import pyair2stream.optimization as opt
-    folder = os.path.join(WORK, f"v4_D_{r}")
+    folder = os.path.join(WORK, f"v4_F_{r}")
     q_cal = mean_discharge(river_csv("MAH_2369", "calibration"))
     out = os.path.join(folder, "out_stretch")
     cfg = {"version": 8, "integrator": "CRN", "run_mode": "DE-MCMC", "objective_function": "NSE",
            "random_seed": r + 1, "Qmedia": q_cal, "parameter_bounds": AUTHORS_BOUNDS,
            "optimization": {"n_run": 300, "n_particles": 15, "mcmc_walkers": 32, "mcmc_steps": 100000},
-           "uncertainty_options": {"noise_model": "ar1", "likelihood": "exact"},     # as case D
            "paths": {"input_data": os.path.join(folder, "cal.csv"), "output_dir": out}}
     original, factor = opt._make_sampler, opt.MCMC_TAU_FACTOR
 
@@ -251,7 +242,7 @@ def sampler_crosscheck(r):
         return sampler
     opt._make_sampler, opt.MCMC_TAU_FACTOR = stretch, 100
     try:
-        data = load(cfg, f"v4_D_{r}_stretch")
+        data = load(cfg, f"v4_F_{r}_stretch")
         with quiet():
             opt.DE_MCMC_mode(data, seed=r + 1)
     finally:
@@ -272,13 +263,13 @@ def leave_one_year_out(args):
     `cross_validation:` block does) on one synthetic replicate with AR(1) noise, and whether its
     90% parameter intervals contain the true parameters: (1) the fold mean +- 1.645 x the spread
     between folds ('std' row), and (2) the jackknife interval (jackknife_90 rows). For versions 5
-    and 8 the replicate is the one of case B / D, so the MCMC interval can be compared."""
+    and 8 the replicate is the one of case E / F, so the MCMC interval can be compared."""
     version, r = args
     from pyair2stream.config import ACTIVE_PARAMS
     from pyair2stream.cross_validation import cross_validate
     q_cal = mean_discharge(river_csv("MAH_2369", "calibration"))
     truth = np.array(published_params(version, "MAH_2369"))
-    case = {5: "B", 8: "D"}.get(version)
+    case = {5: "E", 8: "F"}.get(version)
     if case:
         folder = os.path.join(WORK, f"v4_{case}_{r}")
     else:
@@ -297,9 +288,6 @@ def leave_one_year_out(args):
         table = cross_validate(data, "DE").set_index("fold")
     chain_file = os.path.join(folder, "out", "MCMC_chain_S_c_1d.csv")
     chain = pd.read_csv(chain_file) if case and os.path.exists(chain_file) else None
-    ls_case = {5: "E", 8: "F"}.get(version)
-    ls_file = os.path.join(WORK, f"v4_{ls_case}_{r}", "out", "MCMC_chain_S_c_1d.csv") if ls_case else ""
-    ls_chain = pd.read_csv(ls_file) if ls_case and os.path.exists(ls_file) else None
     rows = []
     for j in ACTIVE_PARAMS[version]:
         col = f"p{j + 1}"
@@ -311,9 +299,6 @@ def leave_one_year_out(args):
         if chain is not None:
             m_lo, m_hi = np.percentile(chain[f"par_{j + 1}"], [5, 95])
             row.update({"MCMC covers": m_lo <= truth[j] <= m_hi, "MCMC width": m_hi - m_lo})
-        if ls_chain is not None:
-            m_lo, m_hi = np.percentile(ls_chain[f"par_{j + 1}"], [5, 95])
-            row.update({"MCMC least squares covers": m_lo <= truth[j] <= m_hi})
         rows.append(row)
     return rows
 
@@ -373,16 +358,15 @@ def run(ctx) -> Result:
         question="Do the 90% prediction intervals contain about 90% of new observations, and do the "
                  "parameter intervals contain the true parameters about 90% of the time?",
         method=f"As V3, synthetic data are generated from known parameters on real Mentue forcing, with "
-               f"noise of {SIGMA} °C (iid, or AR(1) with rho = {RHO}), kept at or above 0 °C as real water "
+               f"noise of {SIGMA} °C (independent from day to day, or AR(1) with rho = {RHO}), kept at or above 0 °C as real water "
                f"temperatures are. Each replicate (a new noise draw) is "
                f"calibrated with DE-MCMC (CRN, 32 walkers, run until converged, at most 20,000 steps) on "
                f"2002-2009. A FORWARD run then produces 90% prediction intervals for 2010-2012 from the "
                f"chain, and the share of 2010-2012 observations inside them is recorded. The share of "
-               f"parameters whose 90% credible interval contains the true value is also recorded. With AR(1) "
-               f"noise, the chain is run with each of the two likelihoods the package offers: the exact AR(1) "
-               f"likelihood (cases B, D) and the least-squares likelihood with the effective sample size "
-               f"(cases E, F, on the same data as B and D). Case C deliberately uses the wrong (iid) noise "
-               f"model on autocorrelated data. The AR(1) correlation rho is estimated, by default, from the "
+               f"parameters whose 90% credible interval contains the true value is also recorded. The chain "
+               f"uses the package's likelihood, least squares with the effective sample size. (There are no "
+               f"cases B, C and D: they tested the exact AR(1) likelihood and independent errors, which "
+               f"version 0.6.0 removed.) The AR(1) correlation rho is estimated, by default, from the "
                f"week-to-week persistence of the errors (rho_timescale weekly); case G repeats case E with rho "
                f"from consecutive days (the 'daily' option). Cases H and I use noise made of a fast (2-day) and "
                f"a slow (3-4 week) part, as measured on the real rivers, which an AR(1) model can only "
@@ -402,13 +386,12 @@ def run(ctx) -> Result:
                f"The same simulations give the coverage of the "
                f"{', '.join(f'{x}%' for x in LEVELS)} intervals (central percentiles of the 1000 simulations "
                f"on each day), and the chain that of the parameter intervals at those levels.",
-        criterion=f"For the correctly specified cases (A, B, D, E, F, G, K): every run converges, and the mean "
+        criterion=f"For the correctly specified cases (A, E, F, G, K): every run converges, and the mean "
                   f"held-out coverage of the 90% prediction interval is between {PI_RANGE[0]:.0%} and "
                   f"{PI_RANGE[1]:.0%}, and that of the {', '.join(f'{x}%' for x in LEVELS if x != 90)} intervals "
-                  f"within {LEVEL_TOLERANCE * 100:.0f} percentage points of their level (at most 100%). For cases "
-                  f"A, B, E, F, G and K: pooled parameter-interval coverage at least "
-                  f"{PAR_MIN:.0%}. Results are reported, not judged, for case C (wrong noise model, expected to "
-                  f"be too narrow), case D (see notes), cases H and I (noise that AR(1) can only approximate), "
+                  f"within {LEVEL_TOLERANCE * 100:.0f} percentage points of their level (at most 100%). For these "
+                  f"cases also: pooled parameter-interval coverage at least "
+                  f"{PAR_MIN:.0%}. Results are reported, not judged, for cases H and I (noise that AR(1) can only approximate), "
                   f"case J (see notes), cases L and M (yearly offsets, added after the first runs to test V18's "
                   f"finding) and for every scenario comparison.")
     jobs = []
@@ -544,32 +527,10 @@ def run(ctx) -> Result:
                 f"the others wider than necessary. With a single factor for all parameters, the weekly rho is the "
                 f"choice that leaves no parameter's interval too narrow in these tests; intervals of parameters with "
                 f"fast-varying effects are wider than they need to be with either rho.")
-        d = pp[(pp.case == "D") & (pp.coverage < PAR_MIN)]
-        if len(d):
-            res.notes.append(
-                f"Version 8 parameter intervals (case D) contain the true value {summ.loc[summ.case.str.startswith('D'), 'parameter coverage'].iloc[0]:.0%} "
-                f"of the time rather than 90%. For the parameters that miss most often "
-                f"({', '.join(d.parameter)}), the estimates vary "
-                f"{d['replicate spread / posterior SD'].min():.1f}-{d['replicate spread / posterior SD'].max():.1f} "
-                f"times as much between replicates as the posterior's own standard deviation. The sampler was "
-                f"cross-checked on two replicates with a different sampler (emcee's stretch move, table "
-                f"above): the interval ends agree to within {max_check:.0%} of the interval width. The same code gives calibrated "
-                f"intervals for version 5. The cause is version 8's parameters trading off against each "
-                f"other (several combinations fit almost equally well), which makes the posterior strongly "
-                f"non-Gaussian; Bayesian parameter intervals are then not guaranteed to have their nominal "
-                f"frequency coverage. Version 8's prediction intervals are unaffected. Do not quote version 8 "
-                f"parameter intervals from the exact AR(1) likelihood as confidence statements. (An earlier "
-                f"version of this check also required {PAR_MIN:.0%} parameter coverage for case D; it was not "
-                f"met, and the requirement was removed after this investigation.)")
-    if len(summ) and summ.case.str.startswith("F").any() and summ.case.str.startswith("D").any():
-        cov = lambda c: summ.loc[summ.case.str.startswith(c), "parameter coverage"].iloc[0]
+    if checks:
         res.notes.append(
-            f"The least-squares likelihood (cases E and F) centres the chain on the least-squares fit and widens it "
-            f"by the effective sample size n(1 - rho)/(1 + rho). On the same data its version 8 parameter "
-            f"intervals contained the true value {cov('F'):.0%} of the time, against {cov('D'):.0%} with the exact "
-            f"AR(1) likelihood, and {cov('E'):.0%} against {cov('B'):.0%} for version 5; prediction intervals were "
-            f"equally well calibrated with either. On real rivers, where the model is never exactly right, the "
-            f"exact AR(1) likelihood can also move the parameters away from the best fit (V5).")
+            f"Sampler. On two replicates of case F (version 8), a different sampler (emcee's stretch move, run to 100 "
+            f"autocorrelation times) gave interval ends within {max_check:.0%} of the interval width of the package's.")
     rho_rows = []
     for weekly, daily, noise_label in (("E", "G", "AR(1) noise"), ("H", "I", "fast + slow noise")):
         for c, timescale in ((weekly, "weekly (default)"), (daily, "daily (option)")):
@@ -636,12 +597,12 @@ def run(ctx) -> Result:
             f"case K was added after it.")
     if checks:
         ck = pd.DataFrame(checks)
-        sec_par.tables.append(("Sampler cross-check, case D: package sampler (DE move) vs stretch move", ck.round(3)))
+        sec_par.tables.append(("Sampler cross-check, case F: package sampler (DE move) vs stretch move", ck.round(3)))
         if (ck.iloc[:, -1] > 0.10).any():
             res.passed = False
             res.notes.append("The two samplers disagree by more than 10% of an interval's width.")
     if len(jk):
-        for col in ("raw spread covers", "jackknife covers", "MCMC covers", "MCMC least squares covers"):
+        for col in ("raw spread covers", "jackknife covers", "MCMC covers"):
             if col in jk:
                 jk[col] = jk[col].astype(float)          # True/False, NaN where there is no MCMC
         g = jk.groupby("version")
@@ -650,12 +611,10 @@ def run(ctx) -> Result:
             "jackknife": g["jackknife covers"].mean()})
         if "MCMC covers" in jk:
             by_version["MCMC (same replicates)"] = g["MCMC covers"].mean()
-        if "MCMC least squares covers" in jk:
-            by_version["MCMC least squares (same replicates)"] = g["MCMC least squares covers"].mean()
             ratio = (jk["jackknife width"] / jk["MCMC width"]).groupby(jk.version).median()
         shown = by_version.map(lambda x: f"{x:.0%}" if pd.notna(x) else "")
         if "MCMC covers" in jk:
-            shown["median width, jackknife / MCMC (exact likelihood)"] = ratio.round(1).map(lambda x: "" if pd.isna(x) else x)
+            shown["median width, jackknife / MCMC"] = ratio.round(1).map(lambda x: "" if pd.isna(x) else x)
         res.sections.append(Section(
             "Parameter intervals from cross-validation",
             f"For {N_JACKKNIFE} replicates per model version, leave-one-year-out cross-validation through the "
@@ -676,14 +635,10 @@ def run(ctx) -> Result:
                 f"time across versions {', '.join(map(str, JACKKNIFE_VERSIONS))}, so they are approximate 90% "
                 f"intervals, a little narrow for some versions.")
         if "MCMC covers" in jk and pd.notna(by_version.loc[8, "MCMC (same replicates)"]):
-            note += (f" For version 8 they were closer to 90% than the MCMC parameter intervals with the exact AR(1) "
-                     f"likelihood on the same replicates ({cover[8]:.0%} against "
-                     f"{by_version.loc[8, 'MCMC (same replicates)']:.0%}), and about {ratio[8]:.1f} times as wide.")
-            if "MCMC least squares (same replicates)" in by_version:
-                note += (f" The MCMC intervals with the least-squares likelihood (the default) contained the true "
-                         f"values {by_version.loc[8, 'MCMC least squares (same replicates)']:.0%} of the time for "
-                         f"version 8 and {by_version.loc[5, 'MCMC least squares (same replicates)']:.0%} for "
-                         f"version 5.")
+            mcmc = by_version["MCMC (same replicates)"]
+            note += (f" On the same replicates the MCMC intervals contained the true values {mcmc[5]:.0%} of the time "
+                     f"for version 5 and {mcmc[8]:.0%} for version 8 (jackknife: {cover[5]:.0%} and {cover[8]:.0%}); "
+                     f"the jackknife intervals were {ratio[5]:.1f} and {ratio[8]:.1f} times as wide.")
         if low:
             note += f" For versions {', '.join(map(str, low))} they fell below {JACKKNIFE_OK:.0%}."
         note += (f" With {N_JACKKNIFE} replicates per version, each share is uncertain by several percentage "
@@ -788,8 +743,7 @@ def _fig_prediction_coverage(df):
         ax.scatter(i + rng.uniform(-0.13, 0.13, len(y)), y, s=16, color=colour, alpha=0.8, zorder=3)
         ax.hlines(y.mean(), i - 0.28, i + 0.28, color=INK, lw=1.6, zorder=4)
     reference_line(ax, 90)
-    short = {"A": "A\nversion 5\niid noise", "B": "B\nversion 5\nexact AR(1)", "C": "C\nversion 5\nwrong model",
-             "D": "D\nversion 8\nexact AR(1)", "E": "E\nversion 5\nleast squares", "F": "F\nversion 8\nleast squares",
+    short = {"A": "A\nversion 5,\nindependent", "E": "E\nversion 5,\nAR(1)", "F": "F\nversion 8,\nAR(1)",
              "G": "G\nas E,\ndaily rho", "H": "H\nfast + slow\nnoise", "I": "I\nas H,\ndaily rho",
              "J": "J\nweekly scoring,\nauthors' bounds", "K": "K\nweekly scoring,\na2, a3 >= 0",
              "L": "L\nversion 5,\nyearly offset", "M": "M\nversion 8,\nyearly offset"}
@@ -798,9 +752,9 @@ def _fig_prediction_coverage(df):
     ax.set_ylabel("Held-out observations inside\nthe 90% interval (%)")
     ax.set_title("Prediction-interval coverage, one point per replicate (black: mean; dashed: nominal 90%)")
     return (save_figure(fig, "V4_interval_coverage.png"),
-            "Each point is one synthetic data set. Mean coverage is about the same in every case, including the "
-            "deliberately wrong noise model and the yearly offsets (grey): for single days the noise model hardly "
-            "matters.")
+            "Each point is one synthetic data set. Mean coverage is about the same in every case, including "
+            "those whose noise the AR(1) model can only approximate (grey): for single days the persistence of the "
+            "errors hardly matters.")
 
 
 def _fig_levels(lv):
@@ -863,15 +817,15 @@ def _fig_parameter_coverage(pp):
     params = sorted(pp.parameter.unique(), key=lambda x: int(x[1:]))
     x = {p: i for i, p in enumerate(params)}
     fig, ax = plt.subplots(figsize=(7.5, 3.4))
-    styles = {"B": (BLUE, "o", "B: version 5, exact ar1"), "D": (BLUE, "D", "D: version 8, exact ar1"),
-              "E": (ORANGE, "o", "E: version 5, least squares"), "F": (ORANGE, "D", "F: version 8, least squares"),
-              "A": (AQUA, "s", "A: version 5, iid noise and model"), "C": (LIGHT_GREY, "s", "C: wrong noise model")}
+    styles = {"A": (AQUA, "s", "A: version 5, independent noise"), "E": (BLUE, "o", "E: version 5, AR(1) noise"),
+              "F": (BLUE, "D", "F: version 8, AR(1) noise"),
+              "I": (LIGHT_GREY, "o", "I: version 5, fast + slow noise, daily rho")}
     handles = []
     for case, (colour, marker, label) in styles.items():
         g = pp[pp.case == case]
         if g.empty:
             continue
-        off = {"A": -0.25, "B": -0.15, "E": -0.05, "D": 0.05, "F": 0.15, "C": 0.25}[case]
+        off = {"A": -0.24, "E": -0.08, "F": 0.08, "I": 0.24}[case]
         ax.scatter([x[p] + off for p in g.parameter], g.coverage * 100, s=30, marker=marker, color=colour, zorder=3)
         handles.append(Line2D([0], [0], marker=marker, lw=0, color=colour, label=label))
     reference_line(ax, 90, "nominal 90%")
@@ -882,9 +836,9 @@ def _fig_parameter_coverage(pp):
     ax.set_title("MCMC parameter intervals by case and parameter")
     ax.legend(handles=handles, loc="lower left", fontsize=7.5, ncol=2)
     return (save_figure(fig, "V4_parameter_coverage.png"),
-            "Share of replicates whose 90% MCMC interval contains the true parameter. Blue: exact AR(1) likelihood "
-            "(circles version 5, diamonds version 8); orange: least-squares likelihood on the same data; grey: the "
-            "wrong noise model, too narrow.")
+            "Share of replicates whose 90% MCMC interval contains the true parameter. Blue: AR(1) noise "
+            "(circles version 5, diamonds version 8); grey: noise with a slow part that the daily rho does not see, "
+            "too narrow for a7.")
 
 
 def _fig_jackknife(by_version):
@@ -895,14 +849,13 @@ def _fig_jackknife(by_version):
     fig, ax = plt.subplots(figsize=(7, 3.4))
     cols = [("raw spread (fold mean +- 1.645 x std)", LIGHT_GREY, "o", "spread between folds (not an interval)"),
             ("jackknife", ORANGE, "s", "cross-validation jackknife"),
-            ("MCMC (same replicates)", BLUE, "D", "MCMC, exact ar1 likelihood, same data"),
-            ("MCMC least squares (same replicates)", AQUA, "^", "MCMC, least-squares likelihood, same data")]
+            ("MCMC (same replicates)", BLUE, "D", "MCMC, same data")]
     handles = []
     for k, (col, colour, marker, label) in enumerate(cols):
         if col not in by_version:
             continue
         vals = by_version[col].to_numpy(dtype=float) * 100
-        xs = np.arange(len(versions)) + (k - 1.5) * 0.14
+        xs = np.arange(len(versions)) + (k - 1) * 0.14
         ok = np.isfinite(vals)
         ax.scatter(xs[ok], vals[ok], s=34, marker=marker, color=colour, zorder=3)
         handles.append(Line2D([0], [0], marker=marker, lw=0, color=colour, label=label))

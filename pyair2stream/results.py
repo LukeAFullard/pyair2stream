@@ -247,8 +247,8 @@ FILE_DESCRIPTIONS = (
     ("1_", "the best parameters and the calibration (and validation) score"),
     ("2_", "one row per day of the calibration (or FORWARD input) file: measured and simulated temperatures"),
     ("3_", "one row per day of the validation file: measured and simulated temperatures"),
-    ("calibration_metadata.json", "Qmedia, the calibrated flow range, version, integrator, parameters and seed; "
-                                  "FORWARD runs reuse it"),
+    ("calibration_metadata.json", "Qmedia, the calibrated flow range, the last measured day, version, integrator, "
+                                  "parameters and seed; FORWARD runs reuse it"),
     ("parameters.txt", "the parameter bounds used"),
     ("gaps_summary.txt", "the stretches of data used (gap-tolerant mode)"),
     ("goodness_of_fit_", "the scores: N, NSE, R2, RMSE, MAE, AIC, BIC"),
@@ -262,7 +262,7 @@ FILE_DESCRIPTIONS = (
     ("convergence_", "the best score against the number of parameter sets tried (it should flatten out)"),
     ("dottyplots_", "the score against each parameter"),
     ("parameter_correlation_", "how the parameters move together in the MCMC sample"),
-    ("parameter_significance_", "each parameter's mean and range from the MCMC sample"),
+    ("parameter_ranges_", "each parameter's mean and range from the MCMC sample"),
     ("MCMC_chain_", "the MCMC sample of parameter sets (and, in _meta.json, its convergence and error model)"),
     ("MCMC_envelopes_", "the daily prediction range for the calibration file"),
     ("Forward_Prediction_Envelopes_", "the daily prediction range"),
@@ -271,6 +271,7 @@ FILE_DESCRIPTIONS = (
                        "parameter intervals"),
     ("cv_bias_by_month", "cross-validation: the mean error in each month over the held-out years"),
     ("cv_yearly_statistics", "cross-validation: the check of yearly peaks and counts"),
+    ("cv_long_means", "cross-validation: the check of each season's and each year's mean (scenario.correct_mean)"),
     ("cv_interval_coverage.csv", "cross-validation: how often the intervals held, at several levels"),
     ("cv_conformal_margins.csv", "cross-validation: the margins that widen the intervals to the held-out years' "
                                  "coverage (forward_options.conformal_margins)"),
@@ -294,7 +295,7 @@ def _describe(name: str) -> str:
 # The figures in summary.md and summary.html: the simulations first, then the checks of the
 # errors, then the calibration's diagnostics; any other figure last.
 FIGURE_ORDER = ("calibration_", "validation_", "full_simulation_", "forward_projection", "predicted_vs_measured_",
-                "bias_by_month_", "residual_diagnostics_", "parameter_significance_", "parameter_correlation_",
+                "bias_by_month_", "residual_diagnostics_", "parameter_ranges_", "parameter_correlation_",
                 "convergence_", "dottyplots_", "cv_error_by_fold", "cv_interval_coverage", "cv_bias_by_month",
                 "cv_parameters_by_fold")
 
@@ -403,7 +404,7 @@ def write_summary(data: CommonData, scores: dict, parameters: Optional[dict], me
         if data.runmode != "FORWARD":
             lines.append("| lower bound | " + " | ".join(f"{lo[n]:.4g}" for n in names) + " |")
             lines.append("| upper bound | " + " | ".join(f"{hi[n]:.4g}" for n in names) + " |")
-            sig = [f for f in glob.glob(os.path.join(data.folder, "parameter_significance_*.csv"))
+            sig = [f for f in glob.glob(os.path.join(data.folder, "parameter_ranges_*.csv"))
                    if _this_run(data, f)]
             if sig:
                 table = pd.read_csv(sig[0])

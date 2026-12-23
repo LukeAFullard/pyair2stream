@@ -5,8 +5,8 @@ authors:
     given-names: "Luke"
 title: "pyair2stream"
 type: software
-version: "0.5.1"
-date-released: "2026-10-09"
+version: "0.6.0"
+date-released: "2026-12-23"
 license: CC-BY-SA-3.0
 url: "https://github.com/LukeAFullard/pyair2stream"
 repository-code: "https://github.com/LukeAFullard/pyair2stream"

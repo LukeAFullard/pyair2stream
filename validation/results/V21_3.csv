@@ -1,0 +1,13 @@
+part,region,statistic,river-years,SD of the errors (°C),SD the error model gives (°C)
+held-out,Switzerland,season mean,33,0.24,0.21
+held-out,Switzerland,yearly mean,33,0.14,0.13
+later,Switzerland,season mean,15,0.2,0.22
+later,Switzerland,yearly mean,15,0.2,0.13
+held-out,British Columbia,season mean,135,0.61,0.42
+held-out,British Columbia,yearly mean,115,0.4,0.24
+later,British Columbia,season mean,40,0.4,0.42
+later,British Columbia,yearly mean,33,0.36,0.25
+held-out,north-eastern United States,season mean,251,0.56,0.5
+held-out,north-eastern United States,yearly mean,249,0.35,0.31
+later,north-eastern United States,season mean,85,0.64,0.51
+later,north-eastern United States,yearly mean,86,0.29,0.31

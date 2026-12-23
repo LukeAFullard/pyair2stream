@@ -20,7 +20,7 @@ BASE = {
     "project_name": "test", "station_name": "River", "series": "c", "time_resolution": "1d",
     "version": 8, "integrator": "CRN", "objective_function": "NSE", "random_seed": 7,
     "parameter_bounds": {"min": [0] * 8, "max": [1] * 8},
-    "uncertainty_options": {"noise_model": "ar1", "prediction_interval": 90},
+    "uncertainty_options": {"rho_timescale": "weekly", "prediction_interval": 90},
     "cross_validation": {"threshold": 18},
     "paths": {"input_data": "cal.csv", "validation_data": "val.csv"},
 }
@@ -91,7 +91,7 @@ def test_calibrate_check_and_predict_pass_their_files_on(runs):
     assert opts["n_samples"] == 1000 and opts["random_seed"] == 7
     assert opts["conformal_margins"] == os.path.join("out", "check", "cv_conformal_margins.csv")
     assert fwd["uncertainty_options"]["save_ensemble"] is True
-    assert fwd["uncertainty_options"]["noise_model"] == "ar1"
+    assert fwd["uncertainty_options"]["rho_timescale"] == "weekly"
 
 
 def test_paired_prediction_from_a_dataframe(runs):
@@ -139,7 +139,7 @@ def test_refusals(runs):
     with pytest.raises(ValueError, match="must be the same in every step"):
         m.predict("val.csv", changes={"version": 5})
     with pytest.raises(ValueError, match="must be the same in every step"):
-        m.check(changes={"uncertainty_options": {"noise_model": "iid"}})
+        m.check(changes={"uncertainty_options": {"rho_timescale": "daily"}})
     with pytest.raises(ValueError, match="another step"):
         m.predict("val.csv", name="check")
     m.predict("val.csv", name="p")
@@ -157,6 +157,46 @@ def test_changes_apply_to_one_step(runs):
     assert runs[-1]["forward_options"]["n_samples"] == 200
     assert runs[-1]["forward_options"]["mcmc_chain_path"].endswith("MCMC_chain_River_c_1d.csv")
     assert "optimization" not in runs[-1]
+
+
+def test_residual_sigma_belongs_to_the_model_not_to_one_step(runs):
+    # The setting lives in forward_options. Two predictions with different error sizes could not
+    # be compared, so one step may not change it.
+    m = pyair2stream.Model(BASE, output_dir="out")
+    m.calibrate()
+    n = len(runs)
+    with pytest.raises(ValueError, match=r"forward_options\.residual_sigma must be the same in every step"):
+        m.predict("val.csv", changes={"forward_options": {"residual_sigma": 0.5}})
+    assert len(runs) == n                              # refused before anything ran
+
+
+def test_forward_options_of_the_models_settings_reach_every_prediction(runs):
+    settings = {**BASE, "forward_options": {"residual_sigma": 0.5, "random_seed": 3,
+                                            "mcmc_chain_path": "another.csv", "conformal_margins": "another.csv",
+                                            "reuse_sample_indices_from": "another.json"}}
+    m = pyair2stream.Model(settings, output_dir="out")
+    m.calibrate()
+    m.predict("val.csv", name="baseline")
+    opts = runs[-1]["forward_options"]
+    assert opts["residual_sigma"] == 0.5 and opts["random_seed"] == 3
+    # The files of each prediction come from this Model's steps.
+    assert opts["mcmc_chain_path"] == os.path.join("out", "calibration", "MCMC_chain_River_c_1d.csv")
+    assert "conformal_margins" not in opts and "reuse_sample_indices_from" not in opts
+    m.predict("val.csv", name="paired", paired_with="baseline")
+    opts = runs[-1]["forward_options"]
+    assert opts["residual_sigma"] == 0.5
+    assert "random_seed" not in opts and "n_samples" not in opts
+    m.predict("val.csv", name="best_fit", intervals=False)
+    assert "forward_options" not in runs[-1]
+
+
+def test_n_samples_from_the_settings_or_the_call(runs):
+    m = pyair2stream.Model({**BASE, "forward_options": {"n_samples": 300}}, output_dir="out")
+    m.calibrate()
+    m.predict("val.csv", name="settings")
+    assert runs[-1]["forward_options"]["n_samples"] == 300
+    m.predict("val.csv", name="call", n_samples=50)
+    assert runs[-1]["forward_options"]["n_samples"] == 50
 
 
 def test_earlier_results_and_reading_them(runs, monkeypatch):

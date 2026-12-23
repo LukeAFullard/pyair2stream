@@ -49,7 +49,7 @@ def _config(st, tag, quick, **extra):
     cfg = {"version": 8, "integrator": "CRN", "objective_function": "NSE", "random_seed": 1,
            "Qmedia": float(q[q > 0].mean()), "parameter_bounds": AUTHORS_BOUNDS,
            "optimization": {"n_run": 40, "n_particles": 8} if quick else dict(DE_SETTINGS),
-           "uncertainty_options": {"noise_model": "ar1", "prediction_interval": PREDICTION_LEVEL},
+           "uncertainty_options": {"prediction_interval": PREDICTION_LEVEL},
            "paths": {"input_data": cal, "output_dir": os.path.join(WORK, tag, "out")}}
     cfg.update(extra)
     return cfg
@@ -98,7 +98,7 @@ def _later_years(args):
     from pyair2stream.optimization import DE_MCMC_mode, forward_mode
     tag = f"v20_{st}"
     cfg = _config(st, tag, quick, run_mode="DE-MCMC")
-    cfg["uncertainty_options"].update({"likelihood": "least_squares", "strict_convergence": False})
+    cfg["uncertainty_options"].update({"strict_convergence": False})
     cfg["optimization"].update({"mcmc_walkers": 16, "mcmc_steps": 600} if quick
                                else {"mcmc_walkers": MCMC_WALKERS, "mcmc_steps": MCMC_STEPS})
     data = load(cfg, tag)
@@ -109,7 +109,7 @@ def _later_years(args):
     later = os.path.join(DATA, f"{st}_later.csv")
     fcfg = {"version": 8, "integrator": "CRN", "run_mode": "FORWARD", "Qmedia": cfg["Qmedia"],
             "parameters_forward": [float(x) for x in data.par_best],
-            "uncertainty_options": {"noise_model": "ar1", "save_ensemble": True,
+            "uncertainty_options": {"save_ensemble": True,
                                     "prediction_interval": PREDICTION_LEVEL},
             "forward_options": {"enable_prediction_intervals": True,
                                 "mcmc_chain_path": os.path.join(out, "MCMC_chain_S_c_1d.csv"),

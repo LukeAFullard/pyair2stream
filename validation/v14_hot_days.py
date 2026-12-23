@@ -56,7 +56,7 @@ def _job(args):
     rows = []
     for r in folds:
         rng = np.random.default_rng([list(RIVERS).index(st), version, r.fold_id])
-        obs, ens = _fold_ensemble(r, "ar1", N_SIMULATIONS, rng)
+        obs, ens = _fold_ensemble(r, N_SIMULATIONS, rng)
         pred = np.where(np.isfinite(obs), r.sim_held_out, np.nan)
         truth, others = ens[0], ens[1:]          # perfect-model stand-in: one simulation as the "measurement"
         for scale, o, t, e, p in (("daily", obs, truth, others, pred),

@@ -63,18 +63,16 @@ def write_conformal_margins(data: CommonData, folds, level: float) -> None:
     """Write cv_conformal_margins.csv: the margins that widen the prediction intervals to the
     held-out years' coverage (docs/METHODS.md §13), with the settings a FORWARD run that uses them
     must share (forward_options.conformal_margins)."""
-    from .config import DEFAULT_NOISE_MODEL, DEFAULT_RHO_TIMESCALE
+    from .config import DEFAULT_RHO_TIMESCALE
     from .cross_validation import MIN_CONFORMAL_YEARS, conformal_margins
     options = data.uncertainty_options or {}
-    noise_model = options.get('noise_model', DEFAULT_NOISE_MODEL)
-    table = conformal_margins(folds, extra_level=level, noise_model=noise_model, seed=data.random_seed)
+    table = conformal_margins(folds, extra_level=level, seed=data.random_seed)
     if table.empty:
         print(f"Conformal margins: fewer than {MIN_CONFORMAL_YEARS} held-out years have measurements, "
               f"so no margins are written.")
         return
     table.insert(0, "version", int(data.version))
     table.insert(0, "station", f"{data.station}_{data.series}")
-    table["noise_model"] = noise_model
     table["rho_timescale"] = options.get('rho_timescale', DEFAULT_RHO_TIMESCALE)
     table.to_csv(os.path.join(data.folder, CONFORMAL_FILE), index=False)
     from . import plots
@@ -90,25 +88,43 @@ def write_conformal_margins(data: CommonData, folds, level: float) -> None:
               f"{r['margin']:+.2f} degC; inside {r['inside_before']:.1%} without, {r['inside_after']:.1%} with")
 
 
+def write_long_means_check(data: CommonData, folds, level: float) -> None:
+    """Write cv_long_means.csv and cv_long_means_summary.csv: did the ranges of each season's and each
+    year's mean hold in the held-out years (docs/METHODS.md §11)?"""
+    from .cross_validation import check_long_means
+    per_year, summary = check_long_means(folds, season_months=data.cross_validation.season_months,
+                                         level=level, seed=data.random_seed)
+    if per_year.empty:
+        print("Season and yearly means: no held-out year had enough measured days.")
+        return
+    per_year.to_csv(os.path.join(data.folder, "cv_long_means.csv"), index=False)
+    summary.to_csv(os.path.join(data.folder, "cv_long_means_summary.csv"), index=False)
+    print(f"Season and yearly means in the held-out years ({level:g}% range; corrected: scenario.correct_mean, from the "
+          "other years only):")
+    for r in summary[summary.n_years > 0].to_dict("records"):
+        corrected = ("too few years to correct" if np.isnan(r["share_inside_corrected"])
+                     else f"{r['share_inside_corrected']:.0%} corrected")
+        print(f"  {r['period']}: {r['n_years']} years; inside {r['share_inside']:.0%} as simulated, {corrected}; "
+              f"measured minus simulated {r['mean_deviation']:+.2f} degC, SD {r['sd_deviation']:.2f} "
+              f"(error model: {r['simulated_sd']:.2f})")
+
+
 def write_yearly_statistics_check(data: CommonData, folds) -> None:
     """Write cv_yearly_statistics.csv and cv_yearly_statistics_summary.csv: did the predicted
     ranges of yearly statistics hold in the held-out years (docs/METHODS.md §11)?"""
-    from .config import DEFAULT_NOISE_MODEL
     from .cross_validation import check_yearly_statistics, check_interval_coverage
     cv = data.cross_validation
     options = data.uncertainty_options or {}
     level = float(options.get('prediction_interval', 90.0))
-    coverage = check_interval_coverage(folds, extra_level=level,
-                                       noise_model=options.get('noise_model', DEFAULT_NOISE_MODEL),
-                                       seed=data.random_seed)
+    coverage = check_interval_coverage(folds, extra_level=level, seed=data.random_seed)
     coverage.to_csv(os.path.join(data.folder, "cv_interval_coverage.csv"), index=False)
     print("Prediction intervals in the held-out years (share of measured days / 7-day means inside):")
     for r in coverage.to_dict("records"):
         print(f"  {r['level']:g}% interval: days {r['daily inside']:.1%}, 7-day means {r['7-day inside']:.1%}")
     write_conformal_margins(data, folds, level)
+    write_long_means_check(data, folds, level)
     per_year, summary = check_yearly_statistics(
-        folds, threshold=cv.threshold, season_months=cv.season_months,
-        noise_model=options.get('noise_model', DEFAULT_NOISE_MODEL), level=level, seed=data.random_seed)
+        folds, threshold=cv.threshold, season_months=cv.season_months, level=level, seed=data.random_seed)
     if per_year.empty:
         print("Yearly statistics check: no held-out year had enough of its season measured.")
         return
@@ -154,12 +170,17 @@ def _write_calibration_metadata(data: CommonData) -> None:
             theta_min = float(np.min(theta_cal))
             theta_max = float(np.max(theta_cal))
 
+    # The last measured day: a FORWARD run warns when it goes many years past it.
+    measured = data.date[365:data.n_tot][data.Twat_obs[365:data.n_tot] != -999.0]
+    last_measured_day = "{:04d}-{:02d}-{:02d}".format(*measured[-1]) if len(measured) else None
+
     calibration_metadata = {
         "qmedia": float(data.Qmedia),
         "qmedia_source": "user" if data.Qmedia_user is not None else "computed",
         "n_q_valid": int(data.n_Q),
         "theta_min": theta_min,
         "theta_max": theta_max,
+        "last_measured_day": last_measured_day,
         "version": int(data.version),
         "integrator": data.mod_num,
         "par_best": [float(x) for x in data.par_best],

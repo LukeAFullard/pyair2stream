@@ -22,7 +22,7 @@ def _forward(tmp_path, meta):
         json.dump({"rho": 0.8, "sigma": 0.5, **meta}, f)
     data.forward_options = {"enable_prediction_intervals": True, "mcmc_chain_path": chain_path,
                             "n_samples": 5, "random_seed": 42}
-    data.uncertainty_options = {"noise_model": "ar1", "ar1_rho": None, "max_divergent_fraction": 1.0}
+    data.uncertainty_options = {"ar1_rho": None, "max_divergent_fraction": 1.0}
     forward_mode(data)
 
 

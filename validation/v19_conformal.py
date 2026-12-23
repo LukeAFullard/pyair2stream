@@ -44,7 +44,7 @@ def _held_out_cells(folds, table, station):
     held-out years only, from the same simulations as the package's conformal_margins (same seed), so that
     the years add up to its inside_before and inside_after; checked against `table`."""
     from pyair2stream.cross_validation import CHECK_SIMULATIONS, MIN_CONFORMAL_YEARS, _conformal_scores, conformal_margin
-    scores = _conformal_scores(folds, LEVELS, tuple(WINDOWS.values()), "ar1", CHECK_SIMULATIONS, 1)
+    scores = _conformal_scores(folds, LEVELS, tuple(WINDOWS.values()), CHECK_SIMULATIONS, 1)
     labels = [str(f.label) for f in folds if f.dates_held_out is not None and np.isfinite(f.sigma)]
     names = {w: what for what, w in WINDOWS.items()}
     rows = []
@@ -99,7 +99,7 @@ def _swiss_config(st, tag, quick, **extra):
     cfg = {"version": 8, "integrator": "CRN", "objective_function": "NSE", "random_seed": 1,
            "Qmedia": mean_discharge(cal), "parameter_bounds": AUTHORS_BOUNDS,
            "optimization": {"n_run": 40, "n_particles": 8} if quick else dict(DE_SETTINGS),
-           "uncertainty_options": {"noise_model": "ar1", "prediction_interval": PREDICTION_LEVEL},
+           "uncertainty_options": {"prediction_interval": PREDICTION_LEVEL},
            "paths": {"input_data": cal, "output_dir": os.path.join(WORK, tag, "out")}}
     cfg.update(extra)
     return cfg
@@ -150,7 +150,7 @@ def _swiss_forward(args):
     cal, val = river_csv(st, "calibration"), river_csv(st, "validation")
     fcfg = {"version": 8, "integrator": "CRN", "run_mode": "FORWARD", "Qmedia": mean_discharge(cal),
             "parameters_forward": mcmc["par_best"],
-            "uncertainty_options": {"noise_model": "ar1", "save_ensemble": True, "prediction_interval": PREDICTION_LEVEL},
+            "uncertainty_options": {"save_ensemble": True, "prediction_interval": PREDICTION_LEVEL},
             "forward_options": {"enable_prediction_intervals": True, "mcmc_chain_path": mcmc["chain"],
                                 "n_samples": 100 if quick else 1000, "random_seed": 1,
                                 "conformal_margins": margins_csv},

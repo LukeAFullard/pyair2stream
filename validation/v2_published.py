@@ -367,8 +367,7 @@ def _mcmc_interval(args):
     tag = f"v2f_mcmc_{st}_{v}"
     cfg = _f_config(st, v, tag, run_mode="DE-MCMC",
                     optimization={**DE_SETTINGS, "mcmc_walkers": 32, "mcmc_steps": 20000},
-                    uncertainty_options={"noise_model": "ar1", "likelihood": "least_squares",
-                                         "strict_convergence": False})
+                    uncertainty_options={"strict_convergence": False})
     data = load(cfg, tag)
     with quiet():
         DE_MCMC_mode(data, seed=1)
@@ -730,8 +729,8 @@ def run(ctx) -> Result:
                f"the same estimator, on the same calibration years, with the RMS objective, CRN, the authors' "
                f"ranges and the calibration Qmedia: the jackknife interval from leave-one-year-out "
                f"cross-validation (cross_validation.cross_validate), and the MCMC credible interval with the "
-               f"least-squares likelihood widened for the autocorrelation of the errors (likelihood: "
-               f"least_squares, 32 walkers, run until converged, at most 20,000 steps). V4 tests both kinds of "
+               f"least-squares likelihood widened for the autocorrelation of the errors (32 walkers, "
+               f"run until converged, at most 20,000 steps). V4 tests both kinds of "
                f"interval against a known truth.",
         criterion=f"(A) all 30 published RMSE reproduced to within {TOL_A} °C. "
                   f"(B) DE calibration RMSE no worse than published + {TOL_B} °C in all 15 cases. "

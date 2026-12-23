@@ -2,6 +2,7 @@
 pyair2stream.run(), the run summary (summary.md) and the gap-filled water temperature files.
 """
 
+import json
 import os
 
 import numpy as np
@@ -9,8 +10,8 @@ import pandas as pd
 import pytest
 
 import pyair2stream
-from pyair2stream.io import read_calibration
-from pyair2stream.results import messages_from
+from pyair2stream.io import read_calibration, read_Tseries
+from pyair2stream.results import capture_output, messages_from
 
 BOUNDS = {'min': [-5, -5, -5, -1, 0, 0, 0, -1], 'max': [15, 1.5, 5, 1, 20, 10, 1, 5]}
 
@@ -162,3 +163,34 @@ def test_stale_score_files_are_not_reported(tmp_path):
     assert 'calibration' in result.scores
     assert 'validation' not in result.scores
     assert 'cross-validation' not in result.scores
+
+
+def test_a_prediction_long_after_the_calibration_is_warned_about(tmp_path):
+    cal = _csv(tmp_path / 'cal.csv')
+    last = pd.to_datetime(cal.Date).max()
+    # The last month has no water temperature: the last measured day counts, not the last row.
+    cal.loc[cal.index[-30:], 'T_water'] = np.nan
+    cal.to_csv(tmp_path / 'cal.csv', index=False)
+    out = pyair2stream.run(_config(tmp_path), verbose=False).output_dir
+    meta = os.path.join(out, 'calibration_metadata.json')
+    with open(meta) as f:
+        recorded = json.load(f)
+    assert recorded['last_measured_day'] == str((last - pd.Timedelta(days=30)).date())
+
+    def warnings(end, metadata=meta):
+        _csv(tmp_path / 'later.csv', start=str(pd.Timestamp(end) - pd.Timedelta(days=399))[:10], n_days=400)
+        with capture_output(verbose=False) as printed:
+            read_Tseries(read_calibration(_config(tmp_path, run_mode='FORWARD', paths={
+                'input_data': str(tmp_path / 'later.csv'), 'calibration_metadata': metadata,
+                'output_dir': str(tmp_path / 'forward')})), 'c')
+        return [m for m in messages_from(printed.lines) if 'after the last water temperature' in m]
+
+    year = int(recorded['last_measured_day'][:4])
+    assert warnings(f'{year + 5}-12-31') == []
+    (message,) = warnings(f'{year + 6}-01-01')
+    assert f'this run goes to {year + 6}, 6 years after' in message and f'({year})' in message
+    # A calibration made before the day was recorded: nothing to compare with.
+    del recorded['last_measured_day']
+    older = tmp_path / 'older.json'
+    older.write_text(json.dumps(recorded))
+    assert warnings(f'{year + 20}-12-31', str(older)) == []

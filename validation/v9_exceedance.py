@@ -98,7 +98,7 @@ def _forward_ensemble(version, par_best, chain, csv, qmedia, folder, seed):
     from pyair2stream.optimization import forward_mode
     fcfg = {"version": version, "integrator": "CRN", "run_mode": "FORWARD", "Qmedia": qmedia,
             "parameters_forward": [float(x) for x in par_best],
-            "uncertainty_options": {"noise_model": "ar1", "save_ensemble": True},
+            "uncertainty_options": {"save_ensemble": True},
             "forward_options": {"enable_prediction_intervals": True, "mcmc_chain_path": chain,
                                 "n_samples": N_SAMPLES, "random_seed": seed},
             "paths": {"input_data": csv, "output_dir": os.path.join(folder, "fwd")}}

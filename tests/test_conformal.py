@@ -89,7 +89,7 @@ def _data_for_margins(folder):
     data = CommonData()
     data.folder, data.station, data.series, data.version = folder, "test_station", "test_series", 8
     data.random_seed = 1
-    data.uncertainty_options = {"noise_model": "ar1", "rho_timescale": "weekly", "prediction_interval": 90.0}
+    data.uncertainty_options = {"rho_timescale": "weekly", "prediction_interval": 90.0}
     return data
 
 
@@ -100,7 +100,7 @@ def test_the_file_written_by_the_cross_validation(tmp_path):
     table = scenario.read_conformal_margins(os.path.join(str(tmp_path), CONFORMAL_FILE))
     assert list(table.columns) == list(scenario.CONFORMAL_COLUMNS)
     assert set(table.level) == {50, 80, 90, 95}
-    assert (table.station == "test_station_test_series").all() and (table.noise_model == "ar1").all()
+    assert (table.station == "test_station_test_series").all()
     m7 = scenario.conformal_margin(os.path.join(str(tmp_path), CONFORMAL_FILE), 90, window_days=7)
     assert m7 == float(table[(table.window_days == 7) & (table.level == 90)].margin.iloc[0])
     with pytest.raises(ValueError, match="No conformal margin for 14-day values"):
@@ -114,16 +114,16 @@ class TestForward:
         chain = os.path.join(folder, "chain.csv")
         _write_chain_csv(chain, n_rows=20)
         with open(chain.replace(".csv", "_meta.json"), "w") as f:
-            json.dump({"sigma": 0.8, "rho": 0.5, "noise_model_used_for_this_run": "ar1",
+            json.dump({"sigma": 0.8, "rho": 0.5,
                        "rho_timescale": "weekly"}, f)
         base = {"station": "test_station_test_series", "version": 8, "window_days": 1, "level": 90.0,
                 "margin": margin, "held_out_years": 6, "values": 2000, "inside_before": 0.85,
-                "inside_after": 0.9, "noise_model": "ar1", "rho_timescale": "weekly"}
+                "inside_after": 0.9, "rho_timescale": "weekly"}
         path = str(tmp_path / CONFORMAL_FILE)
         pd.DataFrame([{**base, **row}]).to_csv(path, index=False)
         data.forward_options = {"enable_prediction_intervals": True, "mcmc_chain_path": chain, "n_samples": 20,
                                 "random_seed": 1, "conformal_margins": path}
-        data.uncertainty_options = {"noise_model": "ar1", "prediction_interval": 90.0}
+        data.uncertainty_options = {"prediction_interval": 90.0}
         return data, folder
 
     def test_the_envelope_gets_the_widened_interval(self, tmp_path):

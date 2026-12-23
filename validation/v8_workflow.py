@@ -61,14 +61,14 @@ def _part_a():
     return pd.DataFrame(rows)
 
 
-def _forward(csv, par, q, chain, name, noise, reuse=None, extra_unc=None):
+def _forward(csv, par, q, chain, name, reuse=None, **uncertainty):
     from pyair2stream.optimization import forward_mode
     fo = {"enable_prediction_intervals": True, "mcmc_chain_path": chain, "n_samples": 200, "random_seed": 3}
     if reuse:
         fo["reuse_sample_indices_from"] = reuse
     cfg = {"version": 5, "integrator": "CRN", "run_mode": "FORWARD", "Qmedia": q, "Tice_cover": -100.0,
            "parameters_forward": [float(x) for x in par],
-           "uncertainty_options": {"noise_model": noise, "save_ensemble": True, **(extra_unc or {})},
+           "uncertainty_options": {"save_ensemble": True, **uncertainty},
            "forward_options": fo, "paths": {"input_data": csv, "output_dir": os.path.join(WORK, name, "out")}}
     data = load(cfg, name)
     with quiet():
@@ -97,15 +97,16 @@ def _part_b():
     warm_csv = os.path.join(WORK, "v8b_plus1.csv")
     warm.assign(T_air=warm.T_air + 1.0).to_csv(warm_csv, index=False)
     rows, ensembles, pairs = [], {}, {}
-    for noise in ("iid", "ar1"):
-        base = _forward(val, data.par_best, q, chain, f"v8b_base_{noise}", noise)
+    for noise, options in (("independent", {"ar1_rho": 0.0}), ("persistent (default)", {})):
+        tag = noise.split()[0]
+        base = _forward(val, data.par_best, q, chain, f"v8b_base_{tag}", **options)
         meta = base.replace(".npz", "_meta.json")
-        plus = _forward(warm_csv, data.par_best, q, chain, f"v8b_plus_{noise}", noise, reuse=meta)
+        plus = _forward(warm_csv, data.par_best, q, chain, f"v8b_plus_{tag}", reuse=meta, **options)
         diff = scenario.paired_difference_from_files(plus, base)
         used = json.load(open(meta))["valid_draw_indices"]
         c = pd.read_csv(chain).iloc[used]
         effect = (c["par_2"] / c["par_3"]).to_numpy()[:, None]
-        rows.append({"noise model": noise, "draws": diff.shape[0], "days": diff.shape[1],
+        rows.append({"daily errors": noise, "draws": diff.shape[0], "days": diff.shape[1],
                      "effect a2/a3 (°C), 5-95% of draws":
                          f"{np.percentile(effect, 5):.3f}-{np.percentile(effect, 95):.3f}",
                      "max |paired difference - a2/a3| (°C)": float(np.nanmax(np.abs(diff - effect)))})
@@ -155,17 +156,17 @@ def run(ctx) -> Result:
                "FORWARD runs with prediction intervals are made on 2010-2012, one with the real air "
                "temperature and one with it raised by 1 °C, the second reusing the first's parameter "
                "draws; their paired difference (scenario.paired_difference_from_files) is compared, draw "
-               "by draw, with that draw's a2/a3. Both noise models are tested. The ice floor is disabled "
+               "by draw, with that draw's a2/a3. This is done with the calibration's persistent errors and with independent ones (ar1_rho 0). The ice floor is disabled "
                "(Tice_cover -100) so the exact answer holds on every day. (C) scenario.aggregate and "
                "scenario.exceedance are applied to a saved ensemble and compared with an independent "
                "calculation written with pandas.",
         criterion=f"(A) FORWARD output equals the calibration output to within {TOL_EXACT:g} °C. (B) Every "
                   f"draw's paired difference equals its a2/a3 to within {TOL_EFFECT:g} °C on every day, "
-                  f"for both noise models (the residual noise cancels). (C) No disagreements.")
+                  f"with both kinds of error (the residual noise cancels). (C) No disagreements.")
     with Timer() as t:
         a = _part_a()
         b, ensembles, pairs = _part_b()
-        c = _part_c(ensembles["ar1"])
+        c = _part_c(ensembles["persistent (default)"])
     ok_a = bool((a.iloc[:, -1] <= TOL_EXACT).all())
     ok_b = bool((b.iloc[:, -1] <= TOL_EFFECT).all())
     ok_c = bool((c.disagreements == 0).all())
@@ -209,13 +210,13 @@ def _figure(pairs):
     ax.plot([lo - pad, hi + pad], [lo - pad, hi + pad], color=INK2, lw=0.9, ls=(0, (4, 3)), zorder=1)
     for (noise, (effect, mean_diff, worst)), colour, marker in zip(pairs.items(), (BLUE, ORANGE), ("o", "s")):
         ax.scatter(effect, mean_diff, s=14, marker=marker, facecolor="none", edgecolor=colour, lw=1,
-                   label=f"noise model {noise}", zorder=3)
+                   label=f"{noise} errors", zorder=3)
     ax.set(xlabel="Exact effect of +1 °C air temperature, a2/a3 (°C)",
            ylabel="Paired difference, mean over days (°C)", title="Each parameter draw: paired difference vs exact")
     ax.legend(loc="upper left", fontsize=7.5)
     for (noise, (effect, mean_diff, worst)), colour in zip(pairs.items(), (BLUE, ORANGE)):
         bx.hist(np.log10(np.maximum(worst, 1e-17)), bins=20, color=colour, histtype="step", lw=1.6,
-                label=f"noise model {noise}")
+                label=f"{noise} errors")
     bx.set(xlabel="log10 of the largest |paired difference - exact effect| over all days (°C)",
            ylabel="Parameter draws", title="Agreement to rounding error")
     bx.legend(loc="upper left", fontsize=7.5)

@@ -481,8 +481,8 @@ def test_fold_ensemble_members_are_never_below_the_ice_floor():
     r = FoldResult(fold_id=0, label="2003", held_out_start=dates[0], held_out_end=dates[-1], n_obs_held_out=60,
                    par_best=np.zeros(8), nse=0.0, kge=0.0, rmse=0.0, obs_held_out=np.full(60, 0.5),
                    sim_held_out=np.full(60, 0.5), dates_held_out=dates, sigma=1.0, rho=0.8, ice_floor=0.0)
-    _, ens = _fold_ensemble(r, "ar1", 500, np.random.default_rng(0))
+    _, ens = _fold_ensemble(r, 500, np.random.default_rng(0))
     assert ens.min() == 0.0 and (ens == 0.0).mean() > 0.2      # about 31% of values would be below 0
-    _, free = _fold_ensemble(FoldResult(**{**r.__dict__, "ice_floor": float("-inf")}), "ar1", 500,
+    _, free = _fold_ensemble(FoldResult(**{**r.__dict__, "ice_floor": float("-inf")}), 500,
                              np.random.default_rng(0))
     assert free.min() < 0.0
