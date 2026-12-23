@@ -106,7 +106,7 @@ would have held in the hidden years.
 Conformal margins of the 90% interval (...):
   days: margin +0.06 degC; inside 88.4% without, 89.9% with
   7-day means: margin +0.00 degC; inside 90.0% without, 89.3% with
-  30-day means: margin +0.04 degC; inside 87.3% without, 89.1% with
+  30-day means: margin +0.05 degC; inside 87.4% without, 89.1% with
 ```
 
 "Without" is the share of hidden values inside the range as it is. "With" tests the
@@ -148,7 +148,7 @@ lower, upper = scenario.conformal_range(means[:, 29:], 90, margin, floor=0.0)   
 | days, 90% | +0.06 °C | 89.1 → 91.1% | 2.06 → 2.18 °C |
 | days, 95% | +0.14 °C | 93.6 → 95.1% | 2.45 → 2.72 °C |
 | 7-day means, 90% | +0.00 °C | 91.8 → 91.8% | 1.75 → 1.76 °C |
-| 30-day means, 90% | +0.04 °C | 89.6 → 90.9% | 1.21 → 1.30 °C |
+| 30-day means, 90% | +0.05 °C | 89.6 → 90.9% | 1.21 → 1.30 °C |
 
 ![Interval with and without the conformal margin](figures/interval_conformal.png)
 
@@ -168,7 +168,7 @@ of the time without it and 92.1% with it ([V19](../../validation/REPORT.md#v19))
 - It is the same all year, so check the season you care about.
 - It is only as good as the years behind it, here 8. With fewer than about 5 it is
   uncertain, and it does not carry over to other levels: at 50%, the 30-day margin made
-  a range that then held on only 42.5% of values.
+  a range that then held on only 42.7% of values.
 - It is not for yearly peaks ([example 03](../03_compliance/README.md)) or for the
   difference between two scenarios.
 

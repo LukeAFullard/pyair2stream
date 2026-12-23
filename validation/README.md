@@ -110,7 +110,7 @@ intervals in brackets):
   hold on about 88–98% of days in the United States region and 88–97% in British
   Columbia, but 83–95% on 81 Swiss rivers.
 - **When the model is exactly right,** 90% ranges held on 89–91% of days, and 90%
-  parameter ranges contained the true values 93–98% of the time (V4). If each year's
+  parameter ranges contained the true values 92–98% of the time (V4). If each year's
   errors were also shifted at random, as real years seem to be, ranges for 30-day means
   held only 83–85% of the time.
 - **The test itself is fair** (V12). Hiding a year's air temperature and flow as well as
@@ -193,7 +193,7 @@ python validation/run_all.py --quick    # a reduced version of every check, abou
 ```
 
 ```bash
-python validation/run_all.py            # the full suite, 4 to 5 hours on 4 cores
+python validation/run_all.py            # the full suite, about 6 hours on 4 cores
 ```
 
 ```bash
@@ -209,8 +209,8 @@ python validation/run_all.py --only V2 V6
   `figures/`. Do not edit these by hand. Scratch files go to `work/`, which is not kept.
 - **`--only`** keeps the other checks' earlier reports. `REPORT.md` says which run each
   comes from.
-- **Run times.** V18 takes about 1 hour 25 minutes, V4 about 50 minutes, V15 and V2
-  about 40 minutes each, V20 about half an hour, V9, V12 and V21 about a quarter of an
+- **Run times.** V18 takes about an hour and a half, V15 about an hour, V4 and V2
+  about 50 minutes each, V20 about half an hour, V9, V12 and V21 about a quarter of an
   hour each, and the others under 10 minutes. V19 takes 4 minutes after V18; on its own it
   repeats V18's runs. V15 and V18 save each station's results as they go, and resume if
   stopped, provided the code has not changed.

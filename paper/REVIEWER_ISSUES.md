@@ -233,11 +233,13 @@ Answer: as in the Discussion prompt.
   `validation/reports/CAMELS_CH.md` (notebook run of 2026-12-20 at 48861c1),
   not from the validation suite; rerun the notebook and
   `validation/camels_ch_regional.py` with the release submitted.
-- `validation/run_all.py` was rerun in full at 844943b (2026-12-23). Every result is as at
-  156559e. Two values in the texts of the reports changed: V18's 80% range of corrected day counts
-  (weekly rho) goes from 65.2% to 64.4%, and the original Fortran, whose random numbers
-  differ in each run, reproduced its published parameters in 6 instead of 7 of 15 cases
-  (V2 D). Neither is quoted in the `.tex` files. Rerun it (4 to 5 hours) only if `pyair2stream/` changes before the release.
+- `validation/run_all.py` was rerun in full at 4aa22b7 (2026-12-23), after `noise_model:
+  "iid"`, `likelihood: "exact"` and the significance column were removed. Every verdict is as at
+  844943b. V4 has no cases B, C and D any more, and case A now uses the default error model (its
+  90% parameter ranges held 92% of the time). V5 compares with independent errors
+  (`ar1_rho: 0`). For the removed options, cite the V4 and V5 reports at 5c6f058
+  (`docs/ERROR_MODEL.md` §7). Rerun it (about 6 hours) only if `pyair2stream/` changes before
+  the release.
 - Add V21 (season and yearly means) to the table of checks and to the results; both files
   still describe 20 checks.
 - Turn the `\prompt{}` blocks of both files into text.

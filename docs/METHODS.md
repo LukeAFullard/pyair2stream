@@ -534,7 +534,7 @@ reported. If more than `max_divergent_fraction` (10%) diverge, the run stops.
 
 - On synthetic data, 90% bands contained 89–91% of new daily values for versions 5 and
   8, and coverage was within 1.5 points at every level from 50% to 99%. 90% parameter
-  intervals contained the true values 93–98% of the time (V4).
+  intervals contained the true values 92–98% of the time (V4).
 - On three Swiss rivers in later years, 90% bands contained 84.8–90.0% of daily values
   and 87–93% of 7-day means (V5).
 - The centre of the band stayed within 0.01 °C of the best fit's (V5).

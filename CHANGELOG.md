@@ -75,7 +75,7 @@ FORWARD run from a chain made with one. Lines that name the old defaults
   `min_train_years`, or years with too few measurements) were slightly too small. They
   widen by up to 6% in the validation. Nothing changes when every year is held out, the
   default.
-- **Validation:** all 21 checks come from one commit (844943b, 23 December 2026). V4 passes,
+- **Validation:** all 21 checks come from one commit (4aa22b7, 23 December 2026). V4 passes,
   because its synthetic measurements are now kept at or above 0 °C, as real water is.
 
 ### Fixed

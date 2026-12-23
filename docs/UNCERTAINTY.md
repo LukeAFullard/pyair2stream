@@ -370,7 +370,7 @@ flows outside those seen in calibration.
 ## 11. How well are the parameters known?
 
 `parameter_ranges_*.csv` gives a range for each parameter. In tests with
-known parameters, the 90% ranges contained the true values 93–98% of the time (V4),
+known parameters, the 90% ranges contained the true values 92–98% of the time (V4),
 so they err slightly on the cautious side.
 
 **Do not interpret single parameters too literally.** Several parameters trade off:

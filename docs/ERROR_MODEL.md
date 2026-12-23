@@ -247,7 +247,7 @@ margins](#10-when-the-conformal-margins-are-valid).
 ## 7. The choice of likelihood
 
 pyair2stream uses one likelihood: least squares with the effective number of independent
-days. In tests, its 90% parameter intervals contained the truth 93–98% of the time (V4),
+days. In tests, its 90% parameter intervals contained the truth 92–98% of the time (V4),
 and the band stayed within 0.01 °C of the best fit (V5).
 
 Earlier versions also offered two alternatives. Both did worse, so version 0.6.0 removed
