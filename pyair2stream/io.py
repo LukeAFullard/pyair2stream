@@ -291,6 +291,9 @@ def read_calibration(config_file='config.yaml') -> CommonData:
         calib_par_best = calib_metadata.get('par_best')
         data.calib_theta_min = calib_metadata.get('theta_min')
         data.calib_theta_max = calib_metadata.get('theta_max')
+        # Not recorded by calibrations made before this was added: then nothing is checked.
+        last_measured = calib_metadata.get('last_measured_day')
+        data.calib_last_year = int(last_measured[:4]) if last_measured else None
 
     data.warmup_drop_days = int(config.get('warmup_drop_days', 15))
     data.min_segment_days = int(config.get('min_segment_days', 30))
@@ -635,6 +638,24 @@ def take_prechecked(data: CommonData, filename) -> object:
     return None
 
 
+# How many calendar years after a calibration its ranges held about as often as within it, on 77 Swiss
+# rivers (validation/reports/CAMELS_CH_LATER_YEARS.md).
+MAX_YEARS_AHEAD = 5
+
+
+def warn_if_far_ahead(data: CommonData) -> None:
+    """Warn when a FORWARD run goes more than MAX_YEARS_AHEAD years past the calibration's measurements."""
+    if data.calib_last_year is None:
+        return
+    last = int(data.date[365:data.n_tot, 0].max())
+    if last - data.calib_last_year > MAX_YEARS_AHEAD:
+        print(f"Warning: this run goes to {last}, {last - data.calib_last_year} years after the last water temperature "
+              f"the model was calibrated on ({data.calib_last_year}). Rivers can warm more than the model expects: on "
+              f"77 Swiss rivers, ranges held clearly less often more than {MAX_YEARS_AHEAD} years after the "
+              "calibration. Calibrate with more recent years if you have them (USER_GUIDE.md §12, Predict only a "
+              "few years beyond the calibration).")
+
+
 def read_Tseries(data: CommonData, p: str, recompute_qmedia: bool = True) -> None:
     """
     Reads the time series data from a CSV file and replicates the first year.
@@ -775,6 +796,9 @@ def read_Tseries(data: CommonData, p: str, recompute_qmedia: bool = True) -> Non
         data.tt[0:365] = data.tt[365]
     elif data.calendar != 'standard' or not starts_jan1:
         data.tt[0:365] = data.tt[365:730]
+
+    if data.runmode == 'FORWARD' and p == 'c':
+        warn_if_far_ahead(data)
 
     # Initial Qmedia and DOY climatology calculations
     if recompute_qmedia:

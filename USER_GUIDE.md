@@ -374,7 +374,9 @@ The best way to supply it is to point `paths.calibration_metadata` at the
 - supplies the fitted parameters;
 - stops the run if `version`, `integrator`, `Tice_cover` or `min_theta_floor`
   differ from the calibration's;
-- warns if the scenario's flows go outside the range seen in calibration.
+- warns if the scenario's flows go outside the range seen in calibration;
+- warns if the run goes more than 5 years past the calibration
+  ([why](#predict-only-a-few-years-beyond-the-calibration)).
 
 You can also set `Qmedia:` yourself.
 
@@ -523,7 +525,7 @@ Every plot is saved as PNG and PDF. In a `FORWARD` run, files named
 | `residual_diagnostics_*.png` | the distribution and persistence of the errors, for checking the assumptions behind the ranges |
 | `1_*.out` | line 1: the 8 fitted parameters; line 2: the calibration score; line 3: the validation score. With `RMS` the score is minus the RMSE. |
 | `2_*.csv`, `3_*.csv` | the daily series for calibration and validation: inputs, measured (`Twat_obs`) and simulated (`Twat_mod`) temperature. Columns ending `_agg` are the values scored; `-999` means none; `warm_up = 1` marks unscored settling days. |
-| `calibration_metadata.json` | what later runs need: the parameters, `Qmedia`, the flow range and the settings they belong to |
+| `calibration_metadata.json` | what later runs need: the parameters, `Qmedia`, the flow range, the last measured day and the settings they belong to |
 | `0_*.csv`, `convergence_*.png`, `dottyplots_*.png` | every parameter set tried, and plots of the search |
 | `parameters.txt` | the bounds used |
 | `gaps_summary.txt` | gap-tolerant runs: the stretches of data used |
@@ -616,6 +618,7 @@ Find the text of your message below. `...` stands for the part that varies.
 | `calibration_metadata version (...) does not match` (or `integrator`) / `The calibration in ... was fitted with ...` / `The MCMC chain ... was fitted with ...` | Use the same model settings as the calibration. |
 | `Note: ... does not record the Tice_cover and min_theta_floor` (or `the model version, integrator and Qmedia`) | The file is from an older version of pyair2stream. Check by hand that the settings match, or calibrate again. |
 | `... days ... have theta = Q/Qmedia outside the calibrated range` | The scenario's flows go beyond those in the calibration. Treat the result as extrapolation. |
+| `this run goes to ..., ... years after the last water temperature the model was calibrated on` | The ranges are less dependable that long after the calibration ([§12](#predict-only-a-few-years-beyond-the-calibration)). Calibrate with more recent years if you have them. |
 | `Warning: Cannot generate prediction intervals. MCMC chain not found at ...` | The run continued **without** ranges. Correct `forward_options.mcmc_chain_path`. |
 | `Warning: the MCMC chain ... did NOT converge` | Rerun `DE-MCMC` until it converges. |
 | `enable_prediction_intervals is True but residual_sigma is 0.0/unavailable` | Use a chain that still has its `_meta.json` beside it. |
@@ -945,6 +948,9 @@ So:
   see whether the measurements are mostly above the prediction;
 - treat scenarios for a distant, warmer climate as a comparison between scenarios, not as
   a forecast with a dependable range.
+
+A `FORWARD` run or `Model.predict` prints a warning when it goes more than 5 calendar years
+past the last measured water temperature of the calibration.
 
 This was found after the fact ([report](validation/reports/CAMELS_CH_LATER_YEARS.md)).
 

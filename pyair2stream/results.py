@@ -247,8 +247,8 @@ FILE_DESCRIPTIONS = (
     ("1_", "the best parameters and the calibration (and validation) score"),
     ("2_", "one row per day of the calibration (or FORWARD input) file: measured and simulated temperatures"),
     ("3_", "one row per day of the validation file: measured and simulated temperatures"),
-    ("calibration_metadata.json", "Qmedia, the calibrated flow range, version, integrator, parameters and seed; "
-                                  "FORWARD runs reuse it"),
+    ("calibration_metadata.json", "Qmedia, the calibrated flow range, the last measured day, version, integrator, "
+                                  "parameters and seed; FORWARD runs reuse it"),
     ("parameters.txt", "the parameter bounds used"),
     ("gaps_summary.txt", "the stretches of data used (gap-tolerant mode)"),
     ("goodness_of_fit_", "the scores: N, NSE, R2, RMSE, MAE, AIC, BIC"),

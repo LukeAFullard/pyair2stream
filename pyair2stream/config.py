@@ -109,6 +109,7 @@ class CommonData:
     Qmedia_user: Optional[float] = None
     calib_theta_min: Optional[float] = None
     calib_theta_max: Optional[float] = None
+    calib_last_year: Optional[int] = None      # of the calibration's last measured water temperature
     warmup_drop_days: int = 15
     # A file shorter than a year, outside gap-tolerant mode: the warm-up holds its first
     # day's conditions and its first warmup_drop_days are not scored (io.read_Tseries).

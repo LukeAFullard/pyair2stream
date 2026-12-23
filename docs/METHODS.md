@@ -597,7 +597,10 @@ from the calibration (unless `parameters_forward` is given) and:
 - refuses a different model version, integrator, `Tice_cover`, `min_theta_floor` (for
   versions that use discharge) or `Qmedia`;
 - warns if any day has θ outside the range seen in calibration, with the number of days,
-  the first one, the extremes, and the number of zero-flow days.
+  the first one, the extremes, and the number of zero-flow days;
+- warns if the run goes more than 5 calendar years past the calibration's last measured
+  water temperature (`last_measured_day` in the file). The 5 years come from an exploratory
+  look at 77 Swiss rivers ([report](../validation/reports/CAMELS_CH_LATER_YEARS.md)).
 
 If the file has measured water temperatures, the fit is reported as in §7.
 
@@ -805,6 +808,7 @@ one-sided.
 | Calibration file shorter than 365 days; `FORWARD` file shorter than 30 days | loading each file | error |
 | Validation file shorter than 30 days (skipped); any validation or `FORWARD` file shorter than a year | loading each file | warning |
 | Implausible temperatures; validation days that are also calibration days; 29 February rows removed | loading each file | warning |
+| A run more than 5 calendar years past the calibration's last measured water temperature (§13) | `FORWARD` runs given `paths.calibration_metadata` | warning |
 | **Discharge** (§2, §4, §5; versions that use it) | | |
 | Negative discharge; `Qmedia` zero or negative | loading each file | error |
 | Zero discharge, versions 4 and 8 | loading each file | error; with `min_theta_floor`, a warning; in gap-tolerant mode, a warning (error in a `FORWARD` run) |

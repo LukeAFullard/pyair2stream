@@ -38,6 +38,9 @@ The full reasoning behind older entries is in the git history of this file.
   different range for counts of warm days failed its criteria and was not adopted. The test
   also showed that ranges hold less often from about 6 years after the calibration, because
   the rivers warmed more than predicted; the User Guide now advises on this.
+- **A warning when a prediction goes more than 5 calendar years past the calibration's last
+  measured water temperature.** Calibrations now record that day in
+  `calibration_metadata.json`; for older calibrations nothing is checked.
 
 ### Changed
 

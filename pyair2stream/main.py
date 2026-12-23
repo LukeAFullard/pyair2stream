@@ -176,12 +176,17 @@ def _write_calibration_metadata(data: CommonData) -> None:
             theta_min = float(np.min(theta_cal))
             theta_max = float(np.max(theta_cal))
 
+    # The last measured day: a FORWARD run warns when it goes many years past it.
+    measured = data.date[365:data.n_tot][data.Twat_obs[365:data.n_tot] != -999.0]
+    last_measured_day = "{:04d}-{:02d}-{:02d}".format(*measured[-1]) if len(measured) else None
+
     calibration_metadata = {
         "qmedia": float(data.Qmedia),
         "qmedia_source": "user" if data.Qmedia_user is not None else "computed",
         "n_q_valid": int(data.n_Q),
         "theta_min": theta_min,
         "theta_max": theta_max,
+        "last_measured_day": last_measured_day,
         "version": int(data.version),
         "integrator": data.mod_num,
         "par_best": [float(x) for x in data.par_best],
