@@ -90,14 +90,13 @@ class TestForwardRecordsWhetherRhoWasMeasured(unittest.TestCase):
             else:
                 with open(sidecar_path, 'w') as f:
                     json.dump(sidecar, f)
-            self.data.uncertainty_options = {"noise_model": "ar1", "ar1_rho": None, **unc}
+            self.data.uncertainty_options = {"ar1_rho": None, **unc}
             forward_mode(self.data)
             return json.load(open(meta_path))["rho_measured"]
 
-        assert run({"rho": 0.0, "rho_measured": False, "noise_model_used_for_this_run": "ar1"}) is False
-        assert run({"rho": 0.5, "rho_measured": True, "noise_model_used_for_this_run": "ar1"}) is True
-        assert run({"rho": 0.5, "noise_model_used_for_this_run": "ar1"}) is True     # chains before 0.5.1
-        assert run({"rho": 0.0, "rho_measured": False, "noise_model_used_for_this_run": "ar1"},
+        assert run({"rho": 0.0, "rho_measured": False}) is False
+        assert run({"rho": 0.5, "rho_measured": True}) is True
+        assert run({"rho": 0.5}) is True     # chains before 0.5.1
+        assert run({"rho": 0.0, "rho_measured": False},
                    ar1_rho=0.8) is True                                               # set by the user
         assert run(None) is False        # own residuals: 10 measured days, 9 pairs
-        assert run({"rho": 0.5, "noise_model_used_for_this_run": "iid"}) is None

@@ -68,18 +68,9 @@ def theta_floor_of(version: int, min_theta_floor=None):
 VALID_RUN_MODES = ('DE', 'PSO', 'LATHYP', 'FORWARD', 'DE-MCMC')
 VALID_INTEGRATORS = ('CRN', 'EXP', 'RK4', 'RK2', 'EUL')
 VALID_OBJECTIVES = ('NSE', 'KGE', 'RMS')
-# Residual-error model for DE-MCMC and prediction intervals. AR(1) is the default:
-# real model errors persist from day to day, and with independent (iid) errors the
-# intervals for multi-day quantities (e.g. 7-day means) are far too narrow
-# (validation/REPORT.md, V5).
-DEFAULT_NOISE_MODEL = 'ar1'
-# How DE-MCMC scores a parameter set when the noise model is ar1 (docs/METHODS.md §12).
-# 'least_squares' (default): the least-squares (iid) likelihood with the effective number of
-# independent observations n(1 - rho)/(1 + rho), so the chain is centred on the least-squares
-# fit. 'exact': the exact AR(1) likelihood, which on real rivers can move the parameters away
-# from the best fit, towards slightly worse and cooler predictions (validation/REPORT.md, V5).
-VALID_LIKELIHOODS = ('least_squares', 'exact')
-DEFAULT_LIKELIHOOD = 'least_squares'
+# Options removed in 0.6.0, with the one value that is now always used (docs/ERROR_MODEL.md §7): a
+# settings file that still names that value runs, one that names another is refused (io.py).
+REMOVED_UNCERTAINTY_OPTIONS = {'noise_model': 'ar1', 'likelihood': 'least_squares'}
 # The time scale at which the AR(1) correlation rho of the errors is estimated (docs/METHODS.md §12).
 # 'weekly' (default): rho reproduces the measured correlation between consecutive 7-day mean errors,
 # the persistence that matters for 7-day means, runs of warm days and seasonal peaks. 'daily': rho is
@@ -136,7 +127,7 @@ class CommonData:
     forward_options: Optional[dict] = None
 
     # Uncertainty-quantification options parsed from `uncertainty_options:` in the
-    # config (noise_model, ar1_rho, prediction_interval, save_ensemble,
+    # config (ar1_rho, prediction_interval, save_ensemble,
     # strict_convergence, burnin_fraction). Declared explicitly (rather than set
     # only by assignment in io.py) so it is visible to type checkers and callers
     # don't need `getattr(data, 'uncertainty_options', {})`.

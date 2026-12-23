@@ -176,38 +176,22 @@ def _on_one_side_of_new_year(chain_df: pd.DataFrame) -> pd.DataFrame:
     return chain_df.assign(**{name: unwrap_phase(chain_df[name])}) if name in chain_df else chain_df
 
 
-def parameter_summary(chain_df: pd.DataFrame, level: float = 90.0, parmin=None, parmax=None) -> pd.DataFrame:
+def parameter_summary(chain_df: pd.DataFrame, level: float = 90.0) -> pd.DataFrame:
     """
     Posterior mean, SD and central `level`% credible interval of each parameter in a
-    DE-MCMC chain (`uncertainty_options.parameter_interval`). 'Significantly_Diff_From_Zero'
-    is True when zero lies outside the central 95% credible interval of the chain, whatever
-    `level` is: the Bayesian counterpart of a 5%-level test, not a p-value.
-
-    It is None (blank in the file) where the comparison cannot come out both ways or means
-    nothing: a7 (a time of year), and, given the calibration's bounds `parmin` and `parmax`
-    (a1..a8), a parameter that was fixed or whose range does not extend to both sides of zero.
-    With the usual range of a5 and a6, which starts at 0, every sample is positive and zero
-    would always lie outside the interval, whatever the data say.
+    DE-MCMC chain (`uncertainty_options.parameter_interval`).
     """
     chain_df = _on_one_side_of_new_year(chain_df)
-
-    def can_be_tested(col):
-        if not col.startswith("par_"):
-            return True
-        j = int(col[4:]) - 1
-        return j != PHASE_PARAM and (parmin is None or parmax is None or parmin[j] < 0 < parmax[j])
 
     rows = []
     for col in chain_df.columns:
         ci_lower, ci_upper = chain_df[col].quantile([0.5 - level / 200, 0.5 + level / 200])
-        lo95, hi95 = chain_df[col].quantile([0.025, 0.975])
         rows.append({
             'Parameter': col,
             'Mean': chain_df[col].mean(),
             'StdDev': chain_df[col].std(),
             f'{level:g}%_CI_Lower': ci_lower,
             f'{level:g}%_CI_Upper': ci_upper,
-            'Significantly_Diff_From_Zero': (not (lo95 <= 0 <= hi95)) if can_be_tested(col) else None,
         })
     return pd.DataFrame(rows)
 
@@ -386,16 +370,16 @@ def _post_process(data: CommonData, toll: float = None):
             plt.savefig(dotty_png, dpi=300)
             plt.close()
 
-    # 1c. MCMC Parameter Significance & Correlation
+    # 1c. MCMC parameter ranges and correlation
     chain_filename = os.path.join(data.folder, f"MCMC_chain_{data.station}_{data.series}_{data.time_res}.csv")
     if data.runmode == 'DE-MCMC' and os.path.exists(chain_filename):
         chain_df = pd.read_csv(chain_filename)
 
         level = float((data.uncertainty_options or {}).get('parameter_interval', 90.0))
-        stats_df = parameter_summary(chain_df, level, data.parmin, data.parmax)
-        sig_file = os.path.join(data.folder, f"parameter_significance_{data.runmode}_{data.station}.csv")
-        stats_df.to_csv(sig_file, index=False)
-        print(f"Saved parameter significance report to {sig_file}")
+        stats_df = parameter_summary(chain_df, level)
+        ranges_file = os.path.join(data.folder, f"parameter_ranges_{data.runmode}_{data.station}.csv")
+        stats_df.to_csv(ranges_file, index=False)
+        print(f"Saved the parameters' means and ranges to {ranges_file}")
 
         # Parameter Correlation Matrix
         corr_matrix = _on_one_side_of_new_year(chain_df).corr()

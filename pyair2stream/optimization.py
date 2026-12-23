@@ -16,13 +16,13 @@ from scipy.optimize import differential_evolution, minimize
 import emcee
 
 import json
-from .config import CommonData, DEFAULT_NOISE_MODEL, DEFAULT_LIKELIHOOD, DEFAULT_RHO_TIMESCALE
+from .config import CommonData, REMOVED_UNCERTAINTY_OPTIONS, DEFAULT_RHO_TIMESCALE
 from .io import fit_settings, settings_differences, SETTINGS_NOT_RECORDED
 from .model import (
     call_model, funcobj, aggregation, statis, warn_on_stability, check_numerical_divergence,
     is_numerically_divergent, NumericalDivergenceError, check_daily_plausibility,
 )
-from .uncertainty import (estimate_rho, estimate_ar1_rho, rho_measured, generate_ar1_noise, ar1_whitened_stats,
+from .uncertainty import (estimate_rho, rho_measured, generate_ar1_noise,
                           scored_error_variance_factor, scoring_block_days)
 
 # A near-perfect-fit MCMC log-likelihood is capped at this large but finite value rather
@@ -62,50 +62,21 @@ def _segments_for(data: CommonData) -> list:
     return data.segments if data.gap_tolerant else [(0, data.n_tot - 1)]
 
 
-def _iid_log_likelihood(mod_valid: np.ndarray, obs_valid: np.ndarray) -> float:
-    """Concentrated Gaussian log-likelihood assuming iid residuals."""
-    N = len(obs_valid)
-    if N == 0:
-        return -np.inf
-    SSE = np.sum((mod_valid - obs_valid) ** 2)
-    if SSE == 0:
-        return MCMC_MAX_LOG_LIKELIHOOD
-    return -0.5 * N * np.log(SSE / N)
-
-
-def _ar1_log_likelihood(residuals: np.ndarray, rho: float, runs: list, block_days: int = 1) -> float:
-    """
-    Concentrated Gaussian log-likelihood accounting for AR(1)-correlated residuals on the
-    scored rows `runs` (taken together in date order): values d days apart have
-    correlation rho**d, so values on either side of a gap stay related
-    (`ar1_whitened_stats`). `rho` is treated as fixed (estimated once at the DE optimum,
-    not sampled). With weekly or monthly scoring (`block_days` > 1) the block means are
-    treated as independent (a warning says so where this is used).
-    """
-    sse_u, N, log_scale = ar1_whitened_stats(residuals, rho, runs, independent=block_days > 1)
-    if N == 0:
-        return -np.inf
-    if sse_u == 0:
-        return MCMC_MAX_LOG_LIKELIHOOD
-    return -0.5 * N * np.log(sse_u / N) + log_scale
-
-
-def _least_squares_log_likelihood(residuals: np.ndarray, rho: float, runs: list, block_days: int = 1,
+def _least_squares_log_likelihood(residuals: np.ndarray, rho: float, rows: np.ndarray, block_days: int = 1,
                                   factor: Optional[float] = None) -> float:
     """
-    Concentrated least-squares (iid Gaussian) log-likelihood with the effective number of
-    independent observations n_eff = n / factor in place of n. Its maximum is the
+    Concentrated least-squares (independent Gaussian) log-likelihood of the scored `rows`, with
+    the effective number of independent observations n_eff = n / factor in place of n. Its maximum is the
     least-squares fit; its spread is widened for the autocorrelation of the errors: the
     factor is the variance of a mean of the scored errors relative to independent ones,
     for daily AR(1) errors with lag-1 correlation rho, given how far apart the scored values
     are (`scored_error_variance_factor`; with weekly or monthly scoring each scored value is
     a block mean of `block_days` days). For n consecutive days it is close to
     (1 + rho) / (1 - rho). Pass `factor` to reuse one computed for the same scored rows.
-    Equal to `_iid_log_likelihood` when rho = 0.
+    With rho = 0 it is the likelihood of independent errors.
     """
-    if not runs:
+    if len(rows) == 0:
         return -np.inf
-    rows = np.concatenate(runs)
     e = residuals[rows]
     n = len(e)
     sse = float(np.sum(e ** 2))
@@ -356,8 +327,7 @@ def _export_ensemble_outputs(data: CommonData, ensemble_simulations: np.ndarray,
     return coverage
 
 
-def _conformal_margin_for_run(data: CommonData, path: str, level: float, noise_model: str,
-                              rho_timescale: Optional[str]) -> dict:
+def _conformal_margin_for_run(data: CommonData, path: str, level: float, rho_timescale: str) -> dict:
     """
     The conformal margin of single days at `level` from `cv_conformal_margins.csv`
     (forward_options.conformal_margins), after checking that the file was made for this
@@ -370,9 +340,10 @@ def _conformal_margin_for_run(data: CommonData, path: str, level: float, noise_m
     problems = []
     if int(first['version']) != int(data.version):
         problems.append(f"model version {int(first['version'])} (this run: {int(data.version)})")
-    if str(first['noise_model']) != noise_model:
-        problems.append(f"noise_model '{first['noise_model']}' (this run: '{noise_model}')")
-    if rho_timescale is not None and str(first['rho_timescale']) != rho_timescale:
+    # Files written before 0.6.0 name the error model; independent errors ("iid") are no longer offered.
+    if str(first.get('noise_model', 'ar1')) != 'ar1':
+        problems.append(f"noise_model '{first['noise_model']}' (removed in version 0.6.0)")
+    if str(first['rho_timescale']) != rho_timescale:
         problems.append(f"rho_timescale '{first['rho_timescale']}' (this run's rho: '{rho_timescale}')")
     overrides = [k for k, opts in (('residual_sigma', data.forward_options), ('ar1_rho', data.uncertainty_options or {}))
                  if opts.get(k) is not None]
@@ -443,6 +414,14 @@ def _check_chain_provenance(data: CommonData, sidecar_path: str) -> None:
                 meta = json.load(f)
         except (OSError, ValueError):
             meta = {}
+    removed = [f"{option}: '{meta[key]}'" for option, key in (("noise_model", "noise_model_used_for_this_run"),
+                                                              ("likelihood", "likelihood"))
+               if meta.get(key, REMOVED_UNCERTAINTY_OPTIONS[option]) != REMOVED_UNCERTAINTY_OPTIONS[option]]
+    if removed:
+        raise ValueError(
+            f"The MCMC chain {sidecar_path.replace('_meta.json', '.csv')} was made with {' and '.join(removed)}, "
+            "which version 0.6.0 removed because its ranges were too narrow in tests (docs/ERROR_MODEL.md §7). "
+            "Run the DE-MCMC calibration again and use its chain.")
     if not all(k in meta for k in ("version", "integrator", "qmedia")):
         print(f"Note: {sidecar_path} does not record the model version, integrator and Qmedia the chain was "
               "fitted with (chains from version 0.4.2 or earlier), so they cannot be checked against this run. "
@@ -748,80 +727,59 @@ def forward_mode(data: CommonData) -> None:
                 "not a prediction interval (docs/METHODS.md §13)."
             )
 
-        # The error model the chain was fitted with, unless this run's settings name another
-        # (a deliberate choice, e.g. a sensitivity test, which is then noted in the summary).
-        set_noise_model = uncertainty_options.get('noise_model', DEFAULT_NOISE_MODEL)
-        chain_noise_model = chain_meta.get('noise_model_used_for_this_run')
-        if chain_noise_model is None:
-            noise_model = set_noise_model
-            print(f"Note: {sidecar_path} does not record the error model (noise_model) the chain was fitted "
-                  f"with, so this run uses '{noise_model}' from its settings. Make sure it is the calibration's.")
-        elif uncertainty_options.get('noise_model_set') and set_noise_model != chain_noise_model:
-            noise_model = set_noise_model
-            print(f"Note: the MCMC chain was fitted with noise_model '{chain_noise_model}'; this run uses "
-                  f"'{noise_model}', as set in uncertainty_options. Its prediction ranges are therefore not "
-                  "those of the calibration's error model.")
+        ar1_rho_override = uncertainty_options.get('ar1_rho')
+
+        # Like sigma, rho comes from the calibration run when it is known, so the
+        # interval does not depend on the data being predicted and two scenario runs
+        # use the same noise (their paired difference then cancels it exactly).
+        sidecar_rho = None
+        sidecar_rho_measured = True
+        sidecar_timescale = None
+        if os.path.exists(sidecar_path):
+            try:
+                with open(sidecar_path, 'r') as f:
+                    sidecar = json.load(f)
+                sidecar_rho = sidecar.get('rho')
+                sidecar_rho_measured = sidecar.get('rho_measured', True)
+                # Chains written before rho_timescale existed (0.4.1 and earlier) used consecutive days.
+                sidecar_timescale = sidecar.get('rho_timescale', 'daily')
+            except Exception as e:
+                print(f"Warning: Failed to read rho from sidecar {sidecar_path} ({e}).")
+        if ar1_rho_override is not None:
+            rho_used = ar1_rho_override
+            rho_was_measured = True   # set by the user, who must justify it
+            print(f"Note: this run uses ar1_rho = {rho_used:g}, as set in uncertainty_options, not the "
+                  f"chain's {sidecar_rho if sidecar_rho is not None else 'unrecorded value'}.")
+        elif sidecar_rho is not None:
+            rho_used = float(sidecar_rho)
+            rho_was_measured = bool(sidecar_rho_measured)
+            print(f"Using rho={rho_used:.4f} carried from calibration run {sidecar_path}")
+            rho_timescale = uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE)
+            if sidecar_timescale != rho_timescale:
+                print(f"Note: that rho was estimated at the '{sidecar_timescale}' time scale, not this run's "
+                      f"rho_timescale '{rho_timescale}' (which applies only when the chain records no rho). "
+                      "To change it, rerun DE-MCMC with the time scale wanted, or set "
+                      "uncertainty_options.ar1_rho.")
+        elif has_obs:
+            eval_mask_for_rho = data.eval_mask if data.eval_mask is not None else np.ones(data.n_tot, dtype=bool)
+            segments_for_rho = _segments_for(data)
+            rho_timescale = uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE)
+            rho_used = estimate_rho(data.Twat_mod, data.Twat_obs, eval_mask_for_rho, segments_for_rho,
+                                    rho_timescale)
+            rho_was_measured = rho_measured(data.Twat_obs, eval_mask_for_rho, segments_for_rho)
+            print(f"Using rho={rho_used:.4f} estimated ({rho_timescale}) from this run's own residuals "
+                  "(no rho recorded with the chain).")
         else:
-            noise_model = chain_noise_model
-            print(f"Using noise_model '{noise_model}' carried from calibration run {sidecar_path}")
-        rho_used = 0.0
-        rho_was_measured = None   # not applicable to iid noise
-
-        if noise_model == 'ar1':
-            ar1_rho_override = uncertainty_options.get('ar1_rho')
-
-            # Like sigma, rho comes from the calibration run when it is known, so the
-            # interval does not depend on the data being predicted and two scenario runs
-            # use the same noise (their paired difference then cancels it exactly).
-            sidecar_rho = None
-            sidecar_rho_measured = True
-            sidecar_timescale = None
-            if os.path.exists(sidecar_path):
-                try:
-                    with open(sidecar_path, 'r') as f:
-                        sidecar = json.load(f)
-                    sidecar_rho = sidecar.get('rho')
-                    sidecar_rho_measured = sidecar.get('rho_measured', True)
-                    # Chains written before rho_timescale existed (0.4.1 and earlier) used consecutive days.
-                    sidecar_timescale = sidecar.get('rho_timescale', 'daily')
-                except Exception as e:
-                    print(f"Warning: Failed to read rho from sidecar {sidecar_path} ({e}).")
-            if ar1_rho_override is not None:
-                rho_used = ar1_rho_override
-                rho_was_measured = True   # set by the user, who must justify it
-                print(f"Note: this run uses ar1_rho = {rho_used:g}, as set in uncertainty_options, not the "
-                      f"chain's {sidecar_rho if sidecar_rho is not None else 'unrecorded value'}.")
-            elif sidecar_rho is not None:
-                rho_used = float(sidecar_rho)
-                rho_was_measured = bool(sidecar_rho_measured)
-                print(f"Using rho={rho_used:.4f} carried from calibration run {sidecar_path}")
-                rho_timescale = uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE)
-                if sidecar_timescale != rho_timescale:
-                    print(f"Note: that rho was estimated at the '{sidecar_timescale}' time scale, not this run's "
-                          f"rho_timescale '{rho_timescale}' (which applies only when the chain records no rho). "
-                          "To change it, rerun DE-MCMC with the time scale wanted, or set "
-                          "uncertainty_options.ar1_rho.")
-            elif has_obs:
-                eval_mask_for_rho = data.eval_mask if data.eval_mask is not None else np.ones(data.n_tot, dtype=bool)
-                segments_for_rho = _segments_for(data)
-                rho_timescale = uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE)
-                rho_used = estimate_rho(data.Twat_mod, data.Twat_obs, eval_mask_for_rho, segments_for_rho,
-                                        rho_timescale)
-                rho_was_measured = rho_measured(data.Twat_obs, eval_mask_for_rho, segments_for_rho)
-                print(f"Using rho={rho_used:.4f} estimated ({rho_timescale}) from this run's own residuals "
-                      "(no rho recorded with the chain).")
-            else:
-                print("Warning: No residuals available to estimate rho; falling back to rho=0.0 (equivalent to iid)")
-                rho_used = 0.0
-                rho_was_measured = False
+            print("Warning: No residuals available to estimate rho; falling back to rho=0.0 (independent errors)")
+            rho_used = 0.0
+            rho_was_measured = False
 
         prediction_interval = uncertainty_options.get('prediction_interval', 90.0)
         conformal = None
         if data.forward_options.get('conformal_margins'):
             conformal = _conformal_margin_for_run(
-                data, data.forward_options['conformal_margins'], prediction_interval, noise_model,
-                (sidecar_timescale or uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE))
-                if noise_model == 'ar1' else None)
+                data, data.forward_options['conformal_margins'], prediction_interval,
+                sidecar_timescale or uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE))
 
         ensemble_simulations = []
         excluded_draws = []
@@ -868,10 +826,7 @@ def forward_mode(data: CommonData) -> None:
             # use the same draws then add the same noise on the same days, so it cancels
             # in their paired difference, which reflects parameter uncertainty only.
             draw_rng = _draw_rng(chain_hash, int(sample_indices[i]))
-            if noise_model == 'ar1':
-                noise = generate_ar1_noise(data.n_tot, sigma, rho_used, segments_for_noise, draw_rng)
-            else:
-                noise = draw_rng.normal(0, sigma, data.n_tot)
+            noise = generate_ar1_noise(data.n_tot, sigma, rho_used, segments_for_noise, draw_rng)
 
             ensemble_simulations.append(_noisy_member(data.Twat_mod, noise, data.Tice_cover))
 
@@ -915,7 +870,6 @@ def forward_mode(data: CommonData) -> None:
             "sample_indices": [int(x) for x in sample_indices],
             "reused_sample_indices_from": reuse_path if reuse_path else None,
             "source_chain_converged": source_chain_converged,
-            "noise_model": noise_model,
             "residual_sigma": sigma,
             "rho": float(rho_used),
             "rho_measured": rho_was_measured,
@@ -1268,8 +1222,6 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
     ndim = len(active_params)
 
     uncertainty_options = data.uncertainty_options or {}
-    noise_model = uncertainty_options.get('noise_model', DEFAULT_NOISE_MODEL)
-    likelihood = uncertainty_options.get('likelihood', DEFAULT_LIKELIHOOD)
 
     eval_mask = data.eval_mask if data.eval_mask is not None else np.ones(data.n_tot, dtype=np.bool_)
     segments = _segments_for(data)
@@ -1282,23 +1234,13 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
     check_daily_plausibility(data)
 
     rho_timescale = uncertainty_options.get('rho_timescale', DEFAULT_RHO_TIMESCALE)
-    if noise_model == 'ar1' and uncertainty_options.get('ar1_rho') is not None:
+    if uncertainty_options.get('ar1_rho') is not None:
         print(f"Note: uncertainty_options.ar1_rho = {uncertainty_options['ar1_rho']} applies only to FORWARD runs; "
               f"DE-MCMC estimates rho from the calibration residuals ({rho_timescale} time scale).")
     best_rho = estimate_rho(data.Twat_mod, data.Twat_obs, eval_mask, segments, rho_timescale)
-    best_rho_measured = rho_measured(data.Twat_obs, eval_mask, segments) if noise_model == 'ar1' else None
-    # The exact AR(1) likelihood removes the day-to-day correlation (e_t - rho * e_{t-1}), a
-    # day-scale operation, so it always uses the correlation of consecutive days. rho_timescale
-    # sets the rho of the simulated prediction noise and of the least-squares effective sample size.
-    rho_likelihood = (estimate_ar1_rho(data.Twat_mod, data.Twat_obs, eval_mask, segments)
-                      if likelihood == 'exact' else best_rho)
+    best_rho_measured = rho_measured(data.Twat_obs, eval_mask, segments)
     # With weekly or monthly scoring each scored value is the mean of a block of days.
     block_days = scoring_block_days(data.time_res)
-    if noise_model == 'ar1' and likelihood == 'exact' and block_days > 1:
-        print(f"Warning: with time_resolution '{data.time_res}' no two scored values are consecutive days, so "
-              "the exact AR(1) likelihood treats the scored errors as independent and the parameter intervals "
-              "are too narrow if the errors persist from one block to the next. The default likelihood, "
-              "'least_squares', allows for that persistence.")
 
     # Exactly the values the objective scores (`aggregation`): with weekly or monthly
     # scoring a block is stored on its middle day, which need not itself be scored
@@ -1312,11 +1254,9 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
     # Reused across every likelihood evaluation below: observations (and therefore the
     # scored rows and their spacing) do not change while theta is being explored, only the
     # simulated series does. Every scored value counts, including a block whose middle day
-    # lies in a gap (it was left out of the AR(1) likelihoods); the likelihoods use the
-    # distance in days between the scored values.
-    ar1_runs = [np.flatnonzero(valid_mask_agg)] if noise_model == 'ar1' else None
-    variance_factor = (scored_error_variance_factor(ar1_runs[0], rho_likelihood, block_days)
-                       if noise_model == 'ar1' and likelihood == 'least_squares' else None)
+    # lies in a gap; the variance factor uses the distance in days between the scored values.
+    scored_rows = np.flatnonzero(valid_mask_agg)
+    variance_factor = scored_error_variance_factor(scored_rows, best_rho, block_days)
 
     def log_probability(theta):
         p_vals = best_params.copy()
@@ -1334,16 +1274,8 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
 
         # Computed on the SAME (aggregated) series the objective function itself scores
         # -- daily and aggregated coincide at 1d resolution.
-        if noise_model == 'ar1':
-            residuals = data.Twat_mod_agg - data.Twat_obs_agg
-            if likelihood == 'least_squares':
-                return _least_squares_log_likelihood(residuals, rho_likelihood, ar1_runs, block_days,
-                                                     variance_factor)
-            return _ar1_log_likelihood(residuals, rho_likelihood, ar1_runs, block_days)
-        else:
-            mod = data.Twat_mod_agg[valid_mask_agg]
-            obs = data.Twat_obs_agg[valid_mask_agg]
-            return _iid_log_likelihood(mod, obs)
+        return _least_squares_log_likelihood(data.Twat_mod_agg - data.Twat_obs_agg, best_rho, scored_rows,
+                                             block_days, variance_factor)
 
     initial = np.array([best_params[j] for j in active_params])
     lo = np.array([data.parmin[j] for j in active_params])
@@ -1453,10 +1385,7 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
         # equals the RMSE of the scored series).
         sigma_iter = _daily_residual_sigma(data, eval_mask)
 
-        if noise_model == 'ar1':
-            noise = generate_ar1_noise(data.n_tot, sigma_iter, best_rho, segments, rng)
-        else:
-            noise = rng.normal(0, sigma_iter, data.n_tot)
+        noise = generate_ar1_noise(data.n_tot, sigma_iter, best_rho, segments, rng)
 
         ensemble_simulations.append(_noisy_member(data.Twat_mod, noise, data.Tice_cover))
 
@@ -1490,13 +1419,10 @@ def _run_mcmc_uncertainty(data: CommonData, seed: Optional[int], best_params: np
         "rho": best_rho,
         "rho_measured": best_rho_measured,
         "rho_timescale": rho_timescale,
-        "rho_likelihood": rho_likelihood,
         "scoring_block_days": block_days,
         "likelihood_variance_factor": variance_factor,
         "sigma": best_sigma,
         "n_valid_pairs": N,  # N valid points used for variance, proxy for pairs
-        "noise_model_used_for_this_run": noise_model,
-        "likelihood": likelihood if noise_model == 'ar1' else 'least_squares',
         "mcmc_walkers": nwalkers,
         "mcmc_seed": seed,
         **convergence,

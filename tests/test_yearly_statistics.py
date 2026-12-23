@@ -249,33 +249,16 @@ def test_parameter_interval_sets_the_jackknife_level(tmp_path):
         read_calibration(str(tmp_path / "c.yaml"))
 
 
-def test_parameter_summary_interval_follows_the_level_and_the_zero_test_stays_at_95():
+def test_parameter_summary_interval_follows_the_level():
     from pyair2stream.post_processing import parameter_summary
     rng = np.random.default_rng(0)
-    chain = pd.DataFrame({"par_1": rng.normal(1.8, 1.0, 200000),       # 0 at about the 3.6th percentile
+    chain = pd.DataFrame({"par_1": rng.normal(1.8, 1.0, 200000),
                           "par_2": rng.normal(0.0, 1.0, 200000)})
     t90 = parameter_summary(chain, 90).set_index("Parameter")
     t50 = parameter_summary(chain, 50).set_index("Parameter")
     assert t90.loc["par_2", "90%_CI_Upper"] == pytest.approx(1.645, abs=0.02)
     assert t50.loc["par_2", "50%_CI_Upper"] == pytest.approx(0.674, abs=0.02)
-    # par_1: the 90% interval excludes 0 but the 95% one does not, so it is not "significant".
-    assert t90.loc["par_1", "90%_CI_Lower"] > 0
-    assert not t90.loc["par_1", "Significantly_Diff_From_Zero"]
-    assert t50.loc["par_1", "Significantly_Diff_From_Zero"] == t90.loc["par_1", "Significantly_Diff_From_Zero"]
-
-
-def test_the_zero_test_is_blank_where_the_bounds_or_the_meaning_rule_it_out():
-    from pyair2stream.post_processing import parameter_summary
-    rng = np.random.default_rng(0)
-    n = 5000
-    chain = pd.DataFrame({"par_1": rng.normal(3, 0.5, n), "par_2": rng.normal(0.0, 0.1, n),
-                          "par_3": rng.normal(1, 0.1, n), "par_4": np.zeros(n), "par_5": np.zeros(n),
-                          "par_6": np.abs(rng.normal(0, 0.05, n)),          # no seasonal term; the bound is 0
-                          "par_7": rng.normal(0.6, 0.02, n), "par_8": np.zeros(n)})
-    lo, hi = [-5, -5, -5, 0, 0, 0, 0, 0], [15, 1.5, 5, 0, 0, 10, 1, 0]      # version 5
-    t = parameter_summary(chain, 90, lo, hi).set_index("Parameter")["Significantly_Diff_From_Zero"]
-    assert t["par_1"] is True and t["par_2"] is False and t["par_3"] is True
-    assert all(t[f"par_{j}"] is None for j in (4, 5, 6, 7, 8))
+    assert list(t90.columns) == ["Mean", "StdDev", "90%_CI_Lower", "90%_CI_Upper"]
 
 
 def test_the_parameter_table_treats_the_seasonal_timing_as_circular():

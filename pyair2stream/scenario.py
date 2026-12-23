@@ -317,7 +317,7 @@ def central_range(values: np.ndarray, level: float, axis=None):
 
 
 CONFORMAL_COLUMNS = ("station", "version", "window_days", "level", "margin", "held_out_years", "values",
-                     "inside_before", "inside_after", "noise_model", "rho_timescale")
+                     "inside_before", "inside_after", "rho_timescale")
 
 
 def read_conformal_margins(path: str) -> pd.DataFrame:
@@ -678,9 +678,8 @@ def paired_difference_from_files(path_a: str, path_b: str) -> np.ndarray:
             )
 
     # The daily error added to a draw cancels in the difference only if both runs used the
-    # same error model, size and persistence.
-    for key, label in (('noise_model', 'error model (noise_model)'), ('residual_sigma', 'error size σ'),
-                       ('rho', 'error persistence ρ')):
+    # same error size and persistence.
+    for key, label in (('residual_sigma', 'error size σ'), ('rho', 'error persistence ρ')):
         a, b = meta_a.get(key), meta_b.get(key)
         same = a == b or (isinstance(a, (int, float)) and isinstance(b, (int, float)) and np.isclose(a, b))
         if not same:

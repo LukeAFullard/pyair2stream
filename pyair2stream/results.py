@@ -262,7 +262,7 @@ FILE_DESCRIPTIONS = (
     ("convergence_", "the best score against the number of parameter sets tried (it should flatten out)"),
     ("dottyplots_", "the score against each parameter"),
     ("parameter_correlation_", "how the parameters move together in the MCMC sample"),
-    ("parameter_significance_", "each parameter's mean and range from the MCMC sample"),
+    ("parameter_ranges_", "each parameter's mean and range from the MCMC sample"),
     ("MCMC_chain_", "the MCMC sample of parameter sets (and, in _meta.json, its convergence and error model)"),
     ("MCMC_envelopes_", "the daily prediction range for the calibration file"),
     ("Forward_Prediction_Envelopes_", "the daily prediction range"),
@@ -295,7 +295,7 @@ def _describe(name: str) -> str:
 # The figures in summary.md and summary.html: the simulations first, then the checks of the
 # errors, then the calibration's diagnostics; any other figure last.
 FIGURE_ORDER = ("calibration_", "validation_", "full_simulation_", "forward_projection", "predicted_vs_measured_",
-                "bias_by_month_", "residual_diagnostics_", "parameter_significance_", "parameter_correlation_",
+                "bias_by_month_", "residual_diagnostics_", "parameter_ranges_", "parameter_correlation_",
                 "convergence_", "dottyplots_", "cv_error_by_fold", "cv_interval_coverage", "cv_bias_by_month",
                 "cv_parameters_by_fold")
 
@@ -404,7 +404,7 @@ def write_summary(data: CommonData, scores: dict, parameters: Optional[dict], me
         if data.runmode != "FORWARD":
             lines.append("| lower bound | " + " | ".join(f"{lo[n]:.4g}" for n in names) + " |")
             lines.append("| upper bound | " + " | ".join(f"{hi[n]:.4g}" for n in names) + " |")
-            sig = [f for f in glob.glob(os.path.join(data.folder, "parameter_significance_*.csv"))
+            sig = [f for f in glob.glob(os.path.join(data.folder, "parameter_ranges_*.csv"))
                    if _this_run(data, f)]
             if sig:
                 table = pd.read_csv(sig[0])

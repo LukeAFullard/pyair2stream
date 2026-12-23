@@ -185,14 +185,14 @@ of the time without it and 92.1% with it ([V19](../../validation/REPORT.md#v19))
 ## About the settings
 
 Keep the defaults. [ERROR_MODEL.md](../../docs/ERROR_MODEL.md) gives the reasons. The
-settings file writes out `noise_model: "ar1"`, the default, because it matters most: it
-treats the model's errors as lasting from day to day, as they really do. With the
-alternative, `"iid"`, 90% ranges for 7-day means held only 39–59% of the time on the
-Swiss rivers, against 87–93% ([V5](../../validation/REPORT.md#v5)).
+one that matters most treats the model's errors as lasting from day to day, as they
+really do. If they are treated as unrelated instead, 90% ranges for 7-day means held
+only 43–60% of the time on the Swiss rivers, against 87–93%
+([V5](../../validation/REPORT.md#v5)).
 
 ## About the parameters
 
-`parameter_significance_DE-MCMC_Mentue.csv` in `output/calibration/` gives each
+`parameter_ranges_DE-MCMC_Mentue.csv` in `output/calibration/` gives each
 parameter's range. For example, `a5` is 2.55 in the best fit, and its 90% range is 2.03
 to 4.25. The ranges are wide because several combinations fit almost equally well. Rely
 on the predictions rather than on single parameter values

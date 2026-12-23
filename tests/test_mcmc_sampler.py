@@ -145,7 +145,7 @@ def test_saved_chain_is_thinned(tmp_path):
 
 
 def test_demcmc_notes_when_ar1_rho_is_set(tmp_path, capsys):
-    data = _mentue_data(tmp_path, noise_model="ar1", ar1_rho=0.75, strict_convergence=False)
+    data = _mentue_data(tmp_path, ar1_rho=0.75, strict_convergence=False)
     DE_MCMC_mode(data, seed=1)
     out = capsys.readouterr().out
     assert "uncertainty_options.ar1_rho = 0.75 applies only to FORWARD runs" in out

@@ -1,5 +1,5 @@
 """
-Tests for MCMC uncertainty quantification, AR(1) likelihood, ensemble export,
+Tests for MCMC uncertainty quantification, the likelihood's width, ensemble export,
 sidecar residual sigma fallback, and reflected walker initialization.
 """
 
@@ -12,28 +12,20 @@ import pytest
 
 from pyair2stream.config import CommonData, PI
 from pyair2stream.optimization import (
-    _iid_log_likelihood,
-    _ar1_log_likelihood,
+    _least_squares_log_likelihood,
     _reflected_walker_init,
     DE_MCMC_mode,
     forward_mode,
 )
-from pyair2stream.uncertainty import build_ar1_runs
 from pyair2stream import scenario
 
 
 # ---------------------------------------------------------------------------
-# 4.1 -- AR(1) vs iid likelihood posterior width
+# 4.1 -- posterior width with persistent errors
 # ---------------------------------------------------------------------------
 
-def _profile_log_L_iid(mu, y):
-    mod = np.full_like(y, mu)
-    return _iid_log_likelihood(mod, y)
-
-
-def _profile_log_L_ar1(mu, y, rho, runs):
-    residuals = np.full_like(y, mu) - y
-    return _ar1_log_likelihood(residuals, rho, runs)
+def _profile_log_L(mu, y, rho):
+    return _least_squares_log_likelihood(np.full_like(y, mu) - y, rho, np.arange(len(y)))
 
 
 def _half_width(log_L_fn, ref, search_span):
@@ -54,12 +46,12 @@ def _half_width(log_L_fn, ref, search_span):
     return 0.5 * (lo + hi)
 
 
-def test_ar1_likelihood_recovers_posterior_width_vs_iid():
+def test_the_likelihood_has_the_right_width_for_persistent_errors():
     """
-    Synthetic AR(1) residuals with known rho: the AR(1) concentrated likelihood's
-    curvature-implied width for the mean should track the TRUE sampling variability
-    of the mean estimator (within 1.5x), while the iid likelihood's width
-    understates it by more than 2x.
+    Synthetic AR(1) residuals with known rho: the least-squares likelihood with the
+    effective number of independent days has a curvature-implied width for the mean that
+    tracks the TRUE sampling variability of the mean estimator (within 1.5x), while
+    treating the days as independent (rho = 0) understates it by more than 2x.
     """
     rho_true = 0.9
     sigma_true = 1.0
@@ -85,15 +77,14 @@ def test_ar1_likelihood_recovers_posterior_width_vs_iid():
     # One representative dataset to build the profile likelihoods on.
     y = make_series(rng)
     mu_hat = y.mean()
-    runs = build_ar1_runs(np.ones(N, dtype=bool), [(0, N - 1)])
 
     search_span = 20.0 / np.sqrt(N)
-    width_iid = _half_width(lambda m: _profile_log_L_iid(m, y), mu_hat, search_span)
-    width_ar1 = _half_width(lambda m: _profile_log_L_ar1(m, y, rho_true, runs), mu_hat, search_span)
+    width_independent = _half_width(lambda m: _profile_log_L(m, y, 0.0), mu_hat, search_span)
+    width = _half_width(lambda m: _profile_log_L(m, y, rho_true), mu_hat, search_span)
 
-    assert width_ar1 <= 1.5 * true_sd
-    assert width_ar1 >= true_sd / 1.5
-    assert width_iid < true_sd / 2.0
+    assert width <= 1.5 * true_sd
+    assert width >= true_sd / 1.5
+    assert width_independent < true_sd / 2.0
 
 
 # ---------------------------------------------------------------------------
@@ -169,7 +160,7 @@ def test_save_ensemble_matches_envelope_percentiles():
         data.n_run = 1
         data.mcmc_walkers = 16
         data.mcmc_steps = 10
-        data.uncertainty_options = {"noise_model": "iid", "ar1_rho": None, "save_ensemble": True,
+        data.uncertainty_options = {"ar1_rho": None, "save_ensemble": True,
                                     "strict_convergence": False}  # tiny chain: tests other behaviour, not convergence
 
         DE_MCMC_mode(data, seed=7)
@@ -248,7 +239,7 @@ def test_forward_mode_raises_when_sigma_unavailable():
             'n_samples': 5,
             'random_seed': 42,
         }
-        data.uncertainty_options = {"noise_model": "iid", "ar1_rho": None}
+        data.uncertainty_options = {"ar1_rho": None}
 
         with pytest.raises(ValueError):
             forward_mode(data)
@@ -277,7 +268,7 @@ def test_forward_mode_uses_sigma_from_sidecar():
             'n_samples': 5,
             'random_seed': 42,
         }
-        data.uncertainty_options = {"noise_model": "iid", "ar1_rho": None, "max_divergent_fraction": 1.0}
+        data.uncertainty_options = {"ar1_rho": None, "max_divergent_fraction": 1.0}
 
         forward_mode(data)  # should not raise
 

@@ -130,7 +130,7 @@ def river(args):
     q = pd.read_csv(cal_csv).Discharge
     base = {"version": 8, "integrator": "CRN", "objective_function": "NSE", "random_seed": 1, "run_mode": "DE",
             "gap_tolerant": True, "Qmedia": float(q[q > 0].mean()), "parameter_bounds": AUTHORS_BOUNDS,
-            "optimization": dict(DE_SETTINGS), "uncertainty_options": {"noise_model": "ar1"}}
+            "optimization": dict(DE_SETTINGS)}
     tag = f"camels_{gauge}"
     data = load({**base, "paths": {"input_data": cal_csv}, "cross_validation": {"enabled": True, "unit": "year"}}, tag)
     with quiet():

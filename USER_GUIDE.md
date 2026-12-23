@@ -529,7 +529,7 @@ Every plot is saved as PNG and PDF. In a `FORWARD` run, files named
 | `0_*.csv`, `convergence_*.png`, `dottyplots_*.png` | every parameter set tried, and plots of the search |
 | `parameters.txt` | the bounds used |
 | `gaps_summary.txt` | gap-tolerant runs: the stretches of data used |
-| `MCMC_*`, `parameter_significance_*`, `parameter_correlation_*`, `sensitivity_*` | §11 |
+| `MCMC_*`, `parameter_ranges_*`, `parameter_correlation_*`, `sensitivity_*` | §11 |
 | `Forward_Prediction_*`, `forward_projection.png` | §12 |
 | `cv_*` | §13 |
 
@@ -607,7 +607,7 @@ Find the text of your message below. `...` stands for the part that varies.
 | `Only ... pairs of complete 7-day windows ...` | Too few complete weeks to measure how long errors last. Ranges for periods longer than a day may be too narrow. |
 | `Only ... valid residual pairs ... Falling back to rho=0.0` | Too few consecutive measured days. The ranges for parameters and for multi-day periods are too narrow; say so if you use them ([details](docs/UNCERTAINTY.md#5-the-models-errors-their-size-and-how-long-they-last)). |
 | `rho reached its upper limit of 0.99` | The model's errors last for months, which suggests a systematic error. Look at the error by month and try another version. |
-| `the exact AR(1) likelihood treats the scored errors as independent` | Keep the default `likelihood: "least_squares"`. |
+| `uncertainty_options.noise_model` or `.likelihood` `... is not available` | Version 0.6.0 removed these settings ([why](docs/ERROR_MODEL.md#7-the-choice-of-likelihood)). Delete the line. |
 
 **Predictions and scenarios (FORWARD)**
 
@@ -777,7 +777,7 @@ combine the ends of several ranges.
 | `MCMC_envelopes_*.csv` | the band for each day of the calibration period (`Twat_mod_lower`, `Twat_mod_p50`, `Twat_mod_upper`) |
 | `MCMC_chain_*.csv` | the parameter sets collected (the "chain") |
 | `MCMC_chain_*_meta.json` | the settings, convergence, error size (σ), error persistence (ρ) and coverage |
-| `parameter_significance_*.csv` | each parameter's mean and range. `Significantly_Diff_From_Zero` says whether its 95% range excludes zero, where that question makes sense. |
+| `parameter_ranges_*.csv` | each parameter's mean, standard deviation and range |
 | `parameter_correlation_*.png` | how the parameters move together |
 | `MCMC_ensemble_*.npz` | every simulated series, with `save_ensemble: true` |
 
@@ -790,9 +790,7 @@ uncertainty_options:
   prediction_interval: 90       # any level above 0 and below 100
   parameter_interval: 90
   save_ensemble: false          # true: keep every simulated series (needed for §12's statistics)
-  noise_model: "ar1"            # errors last from day to day; "iid" treats each day as unrelated
   rho_timescale: "weekly"       # how persistence is measured; "daily" ignores errors that last for weeks
-  likelihood: "least_squares"   # how parameter sets are judged; or "exact"
   strict_convergence: true      # stop if the sampling has not converged
   burnin_fraction: null         # override the automatic burn-in (0 to 1)
   on_divergent_draw: "drop"     # or "raise"
@@ -800,10 +798,10 @@ uncertainty_options:
   # ar1_rho: 0.8                # FORWARD runs only: set the error persistence yourself
 ```
 
-The three error settings have been tested against their alternatives, and the
-defaults did best. In particular, `noise_model: "iid"` gives ranges for weekly
-means that are far too narrow: on the Swiss rivers its 90% ranges contained only
-39–59% of the measured values ([V5](validation/REPORT.md#v5)).
+How persistence is handled matters most. If each day's error is treated as unrelated to
+the last (`ar1_rho: 0`), ranges for weekly means are far too narrow: on the Swiss rivers
+such 90% ranges contained only 43–60% of the measured values, against 87–93% with the
+default ([V5](validation/REPORT.md#v5)).
 [docs/ERROR_MODEL.md](docs/ERROR_MODEL.md) gives the reasons for each default.
 
 ### Sensitivity analysis

@@ -103,7 +103,7 @@ class FoldResult:
     sim_held_out: np.ndarray = field(repr=False)
     dates_held_out: Optional[pd.DatetimeIndex] = field(default=None, repr=False)
     # Error model of this fold's calibration, from its training years only (as DE-MCMC
-    # estimates it): daily residual SD and AR(1) rho (0 for the iid noise model).
+    # estimates it): daily residual SD and AR(1) rho.
     sigma: float = float("nan")
     rho: float = float("nan")
     # Simulated water temperature is never below this (Tice_cover), random error included.
@@ -246,18 +246,15 @@ def _mask_fold(data: CommonData, idx: np.ndarray) -> tuple[np.ndarray, np.ndarra
 def _fold_error_model(data: CommonData) -> tuple[float, float]:
     """Daily residual SD and AR(1) rho on the currently observed, scored days (the
     fold's training days while its observations are hidden), estimated as DE-MCMC
-    estimates them (docs/METHODS.md §12): rho at `uncertainty_options.rho_timescale`,
-    and 0 for the iid noise model."""
-    from .config import DEFAULT_NOISE_MODEL, DEFAULT_RHO_TIMESCALE
+    estimates them (docs/METHODS.md §12): rho at `uncertainty_options.rho_timescale`."""
+    from .config import DEFAULT_RHO_TIMESCALE
     from .optimization import _daily_residual_sigma, _segments_for
     from .uncertainty import estimate_rho
     options = data.uncertainty_options or {}
     eval_mask = data.eval_mask if data.eval_mask is not None else np.ones(data.n_tot, dtype=bool)
     sigma = _daily_residual_sigma(data, eval_mask)
-    rho = 0.0
-    if options.get('noise_model', DEFAULT_NOISE_MODEL) == 'ar1':
-        rho = estimate_rho(data.Twat_mod, data.Twat_obs, eval_mask, _segments_for(data),
-                           options.get('rho_timescale', DEFAULT_RHO_TIMESCALE))
+    rho = estimate_rho(data.Twat_mod, data.Twat_obs, eval_mask, _segments_for(data),
+                       options.get('rho_timescale', DEFAULT_RHO_TIMESCALE))
     return float(sigma), float(rho)
 
 
@@ -669,7 +666,7 @@ def warmest_months(dates, values, n: int = 4) -> list:
     return sorted(int(m) for m in s.groupby(s.index.month).mean().nlargest(n).index)
 
 
-def _fold_ensemble(r: FoldResult, noise_model: str, n_simulations: int, rng: np.random.Generator):
+def _fold_ensemble(r: FoldResult, n_simulations: int, rng: np.random.Generator):
     """`n_simulations` series of a fold's held-out window: its simulation plus random error from its
     own error model (sigma, rho), as a FORWARD run makes them, never below the ice floor. Returns
     (observed, ensemble), with NaN where there is no measurement or no simulation."""
@@ -677,18 +674,15 @@ def _fold_ensemble(r: FoldResult, noise_model: str, n_simulations: int, rng: np.
     obs = np.where(r.obs_held_out == MISSING_DATA_SENTINEL, np.nan, r.obs_held_out)
     sim = np.where(r.sim_held_out == MISSING_DATA_SENTINEL, np.nan, r.sim_held_out)
     n_days = len(sim)
-    if noise_model == "ar1":
-        noise = np.array([generate_ar1_noise(n_days, r.sigma, r.rho, [(0, n_days - 1)], rng)
-                          for _ in range(n_simulations)])
-    else:
-        noise = rng.normal(0.0, r.sigma, (n_simulations, n_days))
+    noise = np.array([generate_ar1_noise(n_days, r.sigma, r.rho, [(0, n_days - 1)], rng)
+                      for _ in range(n_simulations)])
     measured = np.isfinite(obs) & np.isfinite(sim)
     members = np.maximum(sim[None, :] + noise, r.ice_floor)
     return np.where(measured, obs, np.nan), np.where(measured[None, :], members, np.nan)
 
 
 def check_interval_coverage(results: list[FoldResult], levels=COVERAGE_LEVELS, extra_level: Optional[float] = None,
-                            noise_model: str = "ar1", n_simulations: int = CHECK_SIMULATIONS,
+                            n_simulations: int = CHECK_SIMULATIONS,
                             seed: Optional[int] = None) -> pd.DataFrame:
     """
     Did prediction intervals of each level hold in the held-out years? For each level (%), the share
@@ -704,7 +698,7 @@ def check_interval_coverage(results: list[FoldResult], levels=COVERAGE_LEVELS, e
         if r.dates_held_out is None or not np.isfinite(r.sigma):
             continue
         rng = np.random.default_rng(None if seed is None else [int(seed), int(r.fold_id), 7])
-        obs, ens = _fold_ensemble(r, noise_model, n_simulations, rng)
+        obs, ens = _fold_ensemble(r, n_simulations, rng)
         week_obs = pd.Series(obs).rolling(7).mean().to_numpy()
         week_ens = pd.DataFrame(ens.T).rolling(7).mean().to_numpy().T
         for what, o, e in (("daily", obs, ens), ("7-day", week_obs, week_ens)):
@@ -729,7 +723,7 @@ CONFORMAL_WINDOWS = (1, 7, 30)      # days, 7-day means, 30-day means
 MIN_CONFORMAL_YEARS = 3             # held-out periods needed to estimate a margin
 
 
-def _conformal_scores(results: list[FoldResult], levels, windows, noise_model: str, n_simulations: int,
+def _conformal_scores(results: list[FoldResult], levels, windows, n_simulations: int,
                       seed: Optional[int]) -> dict:
     """{(window, level): [scores of each held-out period]}. A value's score is how far it lies outside
     the central `level`% range of its fold's simulations (negative inside): max(lower - y, y - upper).
@@ -739,7 +733,7 @@ def _conformal_scores(results: list[FoldResult], levels, windows, noise_model: s
         if r.dates_held_out is None or not np.isfinite(r.sigma):
             continue
         rng = np.random.default_rng(None if seed is None else [int(seed), int(r.fold_id), 7])
-        obs, ens = _fold_ensemble(r, noise_model, n_simulations, rng)
+        obs, ens = _fold_ensemble(r, n_simulations, rng)
         for w in windows:
             o = pd.Series(obs).rolling(w).mean().to_numpy() if w > 1 else obs
             e = pd.DataFrame(ens.T).rolling(w).mean().to_numpy().T if w > 1 else ens
@@ -773,7 +767,7 @@ def conformal_margin(scores_by_period, level: float) -> float:
 
 
 def conformal_margins(results: list[FoldResult], levels=COVERAGE_LEVELS, extra_level: Optional[float] = None,
-                      windows=CONFORMAL_WINDOWS, noise_model: str = "ar1", n_simulations: int = CHECK_SIMULATIONS,
+                      windows=CONFORMAL_WINDOWS, n_simulations: int = CHECK_SIMULATIONS,
                       seed: Optional[int] = None) -> pd.DataFrame:
     """
     Split conformal margins of the prediction intervals, from the held-out years of a
@@ -793,7 +787,7 @@ def conformal_margins(results: list[FoldResult], levels=COVERAGE_LEVELS, extra_l
     MIN_CONFORMAL_YEARS held-out periods have values.
     """
     levels = sorted(set(levels) | ({float(extra_level)} if extra_level is not None else set()))
-    scores = _conformal_scores(results, levels, windows, noise_model, n_simulations, seed)
+    scores = _conformal_scores(results, levels, windows, n_simulations, seed)
     rows = []
     for w in windows:
         for lev in levels:
@@ -810,7 +804,7 @@ def conformal_margins(results: list[FoldResult], levels=COVERAGE_LEVELS, extra_l
                                        "inside_before", "inside_after"])
 
 
-def check_long_means(results: list[FoldResult], season_months: Optional[list] = None, noise_model: str = "ar1",
+def check_long_means(results: list[FoldResult], season_months: Optional[list] = None,
                      level: float = 90.0, n_simulations: int = CHECK_SIMULATIONS, seed: Optional[int] = None):
     """
     Did the predicted ranges of each season's mean and each year's mean hold in years the model
@@ -845,7 +839,7 @@ def check_long_means(results: list[FoldResult], season_months: Optional[list] = 
     rows, floors = [], {}
     for r in folds:
         rng = np.random.default_rng(None if seed is None else [int(seed), int(r.fold_id), 11])
-        obs, ens = _fold_ensemble(r, noise_model, n_simulations, rng)
+        obs, ens = _fold_ensemble(r, n_simulations, rng)
         floors[r.label] = r.ice_floor
         for period, months in zip(LONG_MEANS, (season_months, None)):
             kw = dict(months=months, years=r.years_held_out, min_share=MIN_SEASON_OBSERVED)
@@ -886,7 +880,7 @@ def check_long_means(results: list[FoldResult], season_months: Optional[list] = 
 
 
 def check_yearly_statistics(results: list[FoldResult], threshold: Optional[float] = None,
-                            season_months: Optional[list] = None, noise_model: str = "ar1",
+                            season_months: Optional[list] = None,
                             level: float = 90.0, n_simulations: int = CHECK_SIMULATIONS,
                             seed: Optional[int] = None, return_simulations: bool = False):
     """
@@ -931,7 +925,6 @@ def check_yearly_statistics(results: list[FoldResult], threshold: Optional[float
     if not (0.0 < level < 100.0):
         raise ValueError(f"level must be strictly between 0 and 100 (per cent), got {level}")
     levels = sorted(set(COVERAGE_LEVELS) | {level})
-    from .uncertainty import generate_ar1_noise
 
     all_dates = pd.DatetimeIndex([]).append([r.dates_held_out for r in results if r.dates_held_out is not None])
     all_obs = np.concatenate([np.where(r.obs_held_out == MISSING_DATA_SENTINEL, np.nan, r.obs_held_out)
@@ -946,7 +939,7 @@ def check_yearly_statistics(results: list[FoldResult], threshold: Optional[float
         if r.dates_held_out is None or not np.isfinite(r.sigma):
             continue
         rng = np.random.default_rng(None if seed is None else [int(seed), int(r.fold_id)])
-        obs_used, ens = _fold_ensemble(r, noise_model, n_simulations, rng)
+        obs_used, ens = _fold_ensemble(r, n_simulations, rng)
         measured = np.isfinite(obs_used)
         years = r.years_held_out if r.years_held_out is not None else r.dates_held_out.year.to_numpy()
         in_season = np.isin(r.dates_held_out.month, season_months)

@@ -161,7 +161,7 @@ calibration. See [reports/CAMELS_CH_LATER_YEARS.md](reports/CAMELS_CH_LATER_YEAR
 | [V1](REPORT.md#v1) | Same temperatures and scores as the original Fortran? | pass |
 | [V2](REPORT.md#v2) | Reproduces Piccolroaz et al. (2016)? | pass |
 | [V3](REPORT.md#v3) | Does calibration recover a known truth? | pass |
-| [V4](REPORT.md#v4) | Do the ranges hold as often as stated on synthetic data, for every likelihood and level? | pass |
+| [V4](REPORT.md#v4) | Do the ranges hold as often as stated on synthetic data, at every level? | pass |
 | [V5](REPORT.md#v5) | How well are later years predicted on real rivers, and do the ranges hold? | **fail** |
 | [V6](REPORT.md#v6) | Are the numerical methods accurate, and are runs that go wrong stopped? | pass |
 | [V7](REPORT.md#v7) | Do gaps in the record bias the result? | pass |

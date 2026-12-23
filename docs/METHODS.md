@@ -62,7 +62,7 @@ A run has two stages, and optionally a third:
 
 | Method | Question it answers | How to run it | Result | § |
 |---|---|---|---|---|
-| DE-MCMC parameter intervals | How precisely do the data fix each parameter? | `run_mode: DE-MCMC` | `parameter_significance_*.csv`, `MCMC_chain_*.csv` | §12 |
+| DE-MCMC parameter intervals | How precisely do the data fix each parameter? | `run_mode: DE-MCMC` | `parameter_ranges_*.csv`, `MCMC_chain_*.csv` | §12 |
 | DE-MCMC band | What range of daily temperatures is plausible in the calibration period? | the same | `MCMC_envelopes_*.csv` | §12 |
 | `FORWARD` intervals | The same for any other period or scenario; probabilities; differences | `run_mode: FORWARD` with `enable_prediction_intervals` | `Forward_Prediction_*` | §13 |
 | Cross-validation scores | How well are years predicted that were not used for fitting? | `cross_validation.enabled: true` | `cv_results.csv`, `cv_error_by_fold.*` | §11 |
@@ -471,7 +471,7 @@ different point, and is refused.
 values outside are impossible. Results therefore depend on the bounds.
 
 **Step 2: likelihood** (how well a parameter set explains the data), on the scored
-values (§7), assuming normally distributed errors of constant size. The default is
+values (§7), assuming normally distributed errors of constant size:
 
     log L = −(n_eff/2)·ln(SSE/n),   n_eff = n/F,   F = 1 + (2/n)·Σ_{i<j} ρ^|tᵢ − tⱼ|
 
@@ -479,28 +479,19 @@ where ρ is the persistence of the daily errors and tᵢ the scored days. Persis
 carry less information than independent ones, so n days count as only n_eff. For
 complete daily data, n_eff is close to n(1 − ρ)/(1 + ρ). For sparse measurements it is
 closer to n. The best value is the least-squares fit, and the spread is widened to allow
-for persistence.
-
-Two alternatives exist, neither recommended ([ERROR_MODEL.md
-§7](ERROR_MODEL.md#7-the-choice-of-likelihood)):
-
-- `likelihood: "exact"`, the exact AR(1) density. The first scored error enters as
-  e₀·√(1−ρ²), and each later one, d days after the one before, as (eₜ −
-  ρ^d·eₜ₋d)·√[(1−ρ²)/(1−ρ^2d)]. Then log L = −(n/2)·ln(SSE of these/n) + Σ ln(scale
-  factors).
-- `noise_model: "iid"`, which treats every day's error as independent: log L =
-  −(n/2)·ln(SSE/n).
+for persistence. [ERROR_MODEL.md §7](ERROR_MODEL.md#7-the-choice-of-likelihood) gives the
+reasons for this choice.
 
 *Weekly or monthly scoring.* Block means are much less related to each other than days
 are. F then uses the correlations of block means: blocks k apart have correlation
 r_b·ρ^(m(k−1)), with m the days in a block and r_b the correlation of adjacent blocks
 (the function g_m in [ERROR_MODEL.md §3](ERROR_MODEL.md#3-how-ρ-is-estimated)). Using
 the daily n_eff instead would make the intervals 1.6–4.4 times too wide for ρ =
-0.5–0.95. The exact likelihood treats blocks as independent, with a warning.
+0.5–0.95.
 
-The size of the errors is replaced by its best estimate in each likelihood. This gives
-the same result as treating it as unknown with the standard non-informative prior (∝
-1/σ) and averaging over it.
+The size of the errors is replaced by its best estimate. This gives the same result as
+treating it as unknown with the standard non-informative prior (∝ 1/σ) and averaging
+over it.
 
 **Step 3: sampling.** `mcmc_walkers` (32) chains start close to the best fit (spread
 0.1% of each bound range) and advance together using `emcee`'s ensemble sampler with the
@@ -520,10 +511,10 @@ autocorrelation time. A chain that has not converged stops the run with an error
 
 **Step 5: prediction band.** Up to 1,000 parameter sets are drawn from the chain. Each
 is run, and a random error series is added, with that set's daily root-mean-square error
-as its size: independent (`iid`) or persistent with ρ (`ar1`). Each series is kept at or
-above `Tice_cover`. The band is the range between the matching percentiles on each day.
-The program reports the **coverage**, the share of measured days inside it. This band is
-for the calibration period; for any other period, use a `FORWARD` run (§13).
+as its size and persistence ρ. Each series is kept at or above `Tice_cover`. The band is
+the range between the matching percentiles on each day. The program reports the
+**coverage**, the share of measured days inside it. This band is for the calibration
+period; for any other period, use a `FORWARD` run (§13).
 
 **Step 6: divergent draws.** A draw whose simulation is not finite, exceeds
 `max_plausible_twat` or, with `RK4`, `RK2` or `EUL`, is unstable (§6), is excluded and
@@ -537,25 +528,16 @@ reported. If more than `max_divergent_fraction` (10%) diverge, the run stops.
 | `MCMC_chain_*_meta.json` | σ, ρ, the settings the parameters were fitted with, diagnostics, coverage, excluded draws |
 | `MCMC_envelopes_*.csv` | the daily band and median |
 | `MCMC_ensemble_*.npz` | every simulated series (`save_ensemble: true`) |
-| `parameter_significance_*.csv` | mean, standard deviation, central interval at `parameter_interval`, and `Significantly_Diff_From_Zero` |
-
-`Significantly_Diff_From_Zero` says whether zero lies outside the central 95% interval,
-whatever the level of the reported one. It is the Bayesian counterpart of a test at the
-5% level, not a p-value. Read it only where zero means "no effect" (`a2`, `a4`, `a8`).
-It is blank for `a7`, for parameters that are unused or fixed, and for parameters whose
-bounds do not extend to both sides of zero (`a5` and `a6` with the usual bounds),
-because the answer would then not depend on the data.
+| `parameter_ranges_*.csv` | mean, standard deviation and central interval at `parameter_interval` |
 
 **What the validation shows**
 
-- On synthetic data, 90% bands contained 89–91% of new daily values for versions 5 and 8
-  with every likelihood, and coverage was within 1.5 points at every level from 50% to
-  99%. With the default likelihood, 90% parameter intervals contained the true values
-  93–98% of the time (V4).
+- On synthetic data, 90% bands contained 89–91% of new daily values for versions 5 and
+  8, and coverage was within 1.5 points at every level from 50% to 99%. 90% parameter
+  intervals contained the true values 93–98% of the time (V4).
 - On three Swiss rivers in later years, 90% bands contained 84.8–90.0% of daily values
   and 87–93% of 7-day means (V5).
-- With the default likelihood, the centre of the band stayed within 0.01 °C of the best
-  fit's (V5).
+- The centre of the band stayed within 0.01 °C of the best fit's (V5).
 - On rivers that played no part in developing the error model, 90% bands contained 87%
   (British Columbia, V18) and 91% (north-eastern United States, V20) of days in later
   years.
@@ -580,7 +562,7 @@ weeks. The daily estimate sees only the fast part, and ranges for periods beyond
 two weeks are then too narrow. The weekly estimate keeps the slow part. For a single day
 the two give the same range.
 
-The `_meta.json` files record `rho`, `rho_measured`, `rho_timescale`, `rho_likelihood`,
+The `_meta.json` files record `rho`, `rho_measured`, `rho_timescale`,
 `scoring_block_days` and `likelihood_variance_factor` (F). `rho_measured: false` means
 that ρ fell back to 0; parameter ranges and all ranges longer than a day are then too
 narrow.
@@ -612,7 +594,6 @@ series is added. Each series is kept at or above `Tice_cover`.
 
 | Quantity | Taken from |
 |---|---|
-| error model (`ar1` or `iid`) | the chain's `_meta.json`, unless the run's settings name another |
 | σ | `forward_options.residual_sigma`, else the daily root-mean-square error of the calibration's best fit, from `_meta.json`; the same for every draw |
 | ρ | `uncertainty_options.ar1_rho`, else `_meta.json`, else this run's own errors |
 
@@ -621,8 +602,9 @@ interval therefore normally does not depend on the measurements it is checked ag
 The uncertainty of σ and ρ themselves is not added.
 
 The run refuses a chain fitted with another model version, integrator, `Qmedia` (by more
-than 0.1%), `Tice_cover` or `min_theta_floor`. If the chain file does not exist, it
-warns and gives no intervals.
+than 0.1%), `Tice_cover` or `min_theta_floor`, and a chain made with an option that
+version 0.6.0 removed ([ERROR_MODEL.md §7](ERROR_MODEL.md#7-the-choice-of-likelihood)).
+If the chain file does not exist, it warns and gives no intervals.
 
 ### Probability that a limit was exceeded
 
@@ -823,7 +805,7 @@ one-sided.
 | **Uncertainty** (§12, §13) | | |
 | MCMC not converged | DE-MCMC | error (warning with `strict_convergence: false`, or when a `FORWARD` run uses such a chain) |
 | Too many divergent draws | DE-MCMC, `FORWARD` intervals | error above 10% (`max_divergent_fraction`), otherwise reported |
-| ρ at its limit of 0.99, or not measurable; exact likelihood with weekly or monthly scoring | DE-MCMC | warning |
+| ρ at its limit of 0.99, or not measurable | DE-MCMC | warning |
 | Chain or calibration made with another model version, integrator, `Qmedia`, `Tice_cover` or `min_theta_floor` | `FORWARD` runs | error |
 | Margins made with other settings; two scenarios that are not paired | using them | error |
 
@@ -878,9 +860,9 @@ one-sided.
   where needed.
 - **Check coverage in the season of your limit.** The error model assumes normally
   distributed errors of the same size all year. On the Swiss rivers, 90% intervals held
-  on 83–98% of summer days (V5). Look at the residual plots too.
-- **Multi-day quantities** need `noise_model: "ar1"` and must be computed in each saved
-  simulation.
+  on 87–97% of summer days (V5). Look at the residual plots too.
+- **Multi-day quantities** must be computed in each saved simulation, not from the daily
+  ranges.
 - **Yearly statistics need the cross-validated correction** (§13), and at least about 5
   held-out years to check it. The highest daily mean is the least reliable: its
   corrected 90% ranges held in 85% of held-out years in V11 and 73% of later river-years

@@ -16,15 +16,14 @@ import pandas as pd
 
 from common import (AUTHORS_BOUNDS, DE_SETTINGS, RIVERS, VERSIONS, WORK, Result, Section, Timer, calibrate, daily,
                     load, mean_discharge, metrics, params_at_bounds, quiet, river_csv, simulate, plot_style,
-                    save_figure, reference_line, SERIES, BLUE, ORANGE, AQUA, INK, INK2, LIGHT_GREY, GRID,
+                    save_figure, reference_line, SERIES, BLUE, ORANGE, AQUA, INK, INK2, LIGHT_GREY,
                     LEVELS, coverage_by_level, accepted_real, cluster_interval)
 
 PI_VERSIONS = (5, 8)
-# Error models: iid; AR(1) with the exact AR(1) likelihood; AR(1) noise with the least-squares likelihood
-# and the effective sample size (uncertainty_options.likelihood).
-NOISE_MODELS = ("iid", "ar1", "ar1-ls", "ar1-ls-daily")
-NOISE_LABEL = {"iid": "iid", "ar1": "ar1, exact likelihood", "ar1-ls": "ar1, least-squares likelihood",
-               "ar1-ls-daily": "ar1, least-squares likelihood, rho from consecutive days"}
+# How long the errors last: rho from week to week (the default), from consecutive days (rho_timescale
+# daily), or no persistence (the default calibration, predicted with ar1_rho 0), for comparison.
+DEFAULT, DAILY, INDEPENDENT = "weekly rho (default)", "daily rho", "independent errors (rho 0)"
+PERSISTENCE = (DEFAULT, DAILY, INDEPENDENT)
 PI_RANGE = (0.85, 0.95)       # accepted coverage of the 90% interval on real held-out years
 SUMMER = (6, 7, 8)
 
@@ -54,9 +53,11 @@ def _fit_and_predict(args):
 
 
 def _interval(args):
-    st, v, noise = args
-    from pyair2stream.optimization import DE_MCMC_mode, forward_mode
-    tag = f"v5i_{st}_{v}_{noise}"
+    """One DE-MCMC calibration and the FORWARD predictions from its chain: a row for each entry of
+    PERSISTENCE that uses it."""
+    st, v, timescale = args
+    from pyair2stream.optimization import DE_MCMC_mode
+    tag = f"v5i_{st}_{v}_{timescale}"
     folder = os.path.join(WORK, tag)
     cal, val = river_csv(st, "calibration"), river_csv(st, "validation")
     q_cal = mean_discharge(cal)
@@ -64,31 +65,37 @@ def _interval(args):
     cfg = {"version": v, "integrator": "CRN", "run_mode": "DE-MCMC", "objective_function": "NSE",
            "random_seed": 1, "Qmedia": q_cal, "parameter_bounds": AUTHORS_BOUNDS,
            "optimization": {**DE_SETTINGS, "mcmc_walkers": 32, "mcmc_steps": 20000},
-           "uncertainty_options": {"noise_model": "iid" if noise == "iid" else "ar1",
-                                   "likelihood": "least_squares" if noise.startswith("ar1-ls") else "exact"},
+           "uncertainty_options": {"rho_timescale": timescale},
            "paths": {"input_data": cal, "output_dir": out}}
-    if noise.endswith("-daily"):
-        cfg["uncertainty_options"]["rho_timescale"] = "daily"
-    row = {"river": RIVERS[st], "version": v, "noise model": noise}
+    kinds = (DEFAULT, INDEPENDENT) if timescale == "weekly" else (DAILY,)
+    row = {"river": RIVERS[st], "version": v}
     data = load(cfg, tag)
     try:
         with quiet():
             DE_MCMC_mode(data, seed=1)
     except RuntimeError:
         meta = json.load(open(os.path.join(out, "MCMC_chain_S_c_1d_meta.json")))
-        return {**row, "converged": False, "steps": meta["steps_run"]}
+        return [{**row, "errors": kind, "converged": False, "steps": meta["steps_run"]} for kind in kinds]
     meta = json.load(open(os.path.join(out, "MCMC_chain_S_c_1d_meta.json")))
+    return [_predict(row, st, v, kind, meta, data.par_best, val, q_cal, folder, tag) for kind in kinds]
+
+
+def _predict(row, st, v, kind, meta, par_best, val, q_cal, folder, tag):
+    """90% prediction intervals for the validation years from the chain of `_interval`, and how often they held."""
+    from pyair2stream.optimization import forward_mode
+    out, name = os.path.join(folder, "out"), "fwd" + ("_independent" if kind == INDEPENDENT else "")
+    row = {**row, "errors": kind}
     fcfg = {"version": v, "integrator": "CRN", "run_mode": "FORWARD", "Qmedia": q_cal,
-            "parameters_forward": [float(x) for x in data.par_best],
-            "uncertainty_options": {"noise_model": "iid" if noise == "iid" else "ar1", "save_ensemble": True},
+            "parameters_forward": [float(x) for x in par_best],
+            "uncertainty_options": {"save_ensemble": True, **({"ar1_rho": 0.0} if kind == INDEPENDENT else {})},
             "forward_options": {"enable_prediction_intervals": True,
                                 "mcmc_chain_path": os.path.join(out, "MCMC_chain_S_c_1d.csv"),
                                 "n_samples": 1000, "random_seed": 1},
-            "paths": {"input_data": val, "output_dir": os.path.join(folder, "fwd")}}
-    fdata = load(fcfg, tag + "_fwd")
+            "paths": {"input_data": val, "output_dir": os.path.join(folder, name)}}
+    fdata = load(fcfg, f"{tag}_{name}")
     with quiet():
         forward_mode(fdata)
-    env = pd.read_csv(os.path.join(folder, "fwd", "Forward_Prediction_Envelopes_S_c_1d.csv"))
+    env = pd.read_csv(os.path.join(folder, name, "Forward_Prediction_Envelopes_S_c_1d.csv"))
     obs = pd.read_csv(val).T_water.to_numpy()
     ok = np.isfinite(obs)
     inside = (obs >= env.Twat_mod_lower) & (obs <= env.Twat_mod_upper)
@@ -96,13 +103,13 @@ def _interval(args):
     # 7-day means: averaged per ensemble member first, then the 5-95% range across members,
     # compared with the observed 7-day means (weeks with all 7 days observed).
     from pyair2stream import scenario
-    ens, dates = scenario.load_ensemble(os.path.join(folder, "fwd", "Forward_Prediction_Ensemble_S_c_1d.npz"))
+    ens, dates = scenario.load_ensemble(os.path.join(folder, name, "Forward_Prediction_Ensemble_S_c_1d.npz"))
     weekly = scenario.aggregate(ens, dates, how="mean", freq="7D")
     lo, hi = np.nanpercentile(weekly, [5, 95], axis=0)
     obs_w = pd.Series(obs, index=dates).resample("7D")
     full = (obs_w.count() == 7).to_numpy()
     obs_w = obs_w.mean().to_numpy()
-    if (st, v, noise) == ("MAH_2369", 8, "ar1-ls"):
+    if (st, v, kind) == ("MAH_2369", 8, DEFAULT):
         row["_band"] = (pd.DatetimeIndex(dates), env.Twat_mod_lower.to_numpy(), env.Twat_mod_upper.to_numpy(), obs)
     # Coverage at every tested level, from the same simulations.
     row["_levels"] = {"daily": coverage_by_level(ens, obs), "summer": coverage_by_level(ens[:, summer], obs[summer]),
@@ -110,7 +117,7 @@ def _interval(args):
     years = pd.DatetimeIndex(dates).year.to_numpy()
     by_year = [(int(inside[ok & (years == y)].sum()), int((ok & (years == y)).sum())) for y in np.unique(years)]
     lo_ci, hi_ci = cluster_interval(by_year)
-    return {**row, "converged": True, "steps": meta["steps_run"], "rho": round(float(meta["rho"]), 3),
+    return {**row, "converged": True, "steps": meta["steps_run"], "rho": 0.0 if kind == INDEPENDENT else round(float(meta["rho"]), 3),
             "coverage": float(inside[ok].mean()),
             "coverage: 95% CI, years resampled": ("" if not np.isfinite(lo_ci)
                                                   else f"{lo_ci * 100:.1f}-{hi_ci * 100:.1f}%"),
@@ -137,10 +144,10 @@ def run(ctx) -> Result:
                "average water temperature for each day of the year (smoothed over a month), and a straight-"
                "line regression of water temperature on same-day air temperature. (B) For versions 5 and 8, "
                "DE-MCMC (32 walkers, run until converged, at most 20,000 steps) is run on the calibration "
-               "years with each error model (iid; AR(1) with the exact likelihood; AR(1) with the least-squares "
-               "likelihood, with rho from week-to-week persistence (the default) or from consecutive days), and "
-               "a FORWARD run gives 90% prediction intervals for the "
-               "validation years. The share of real observations inside them is recorded, for the whole "
+               "years, with rho, the persistence of the errors, estimated from week to week (the default) or from "
+               "consecutive days, and a FORWARD run gives 90% prediction intervals for the validation years. For "
+               "comparison, a second FORWARD run from the default calibration treats each day's error as "
+               "independent (ar1_rho 0). The share of real observations inside them is recorded, for the whole "
                "year and for summer (June-August), when temperature limits are usually at stake. The same "
                "simulations give the coverage of intervals at other levels (" + ", ".join(f"{x}%" for x in LEVELS)
                + "), for days, summer days and 7-day means.",
@@ -154,12 +161,12 @@ def run(ctx) -> Result:
     stations = ["MAH_2369"] if ctx.quick else list(RIVERS)
     versions = (3, 8) if ctx.quick else VERSIONS
     jobs_a = [(st, v) for st in stations for v in versions]
-    jobs_b = [] if ctx.quick else [(st, v, n) for st in stations for v in PI_VERSIONS for n in NOISE_MODELS]
+    jobs_b = [] if ctx.quick else [(st, v, n) for st in stations for v in PI_VERSIONS for n in ("weekly", "daily")]
     with Timer() as t:
         with ProcessPoolExecutor(max_workers=ctx.workers) as ex:
             fut_b = [ex.submit(_interval, j) for j in jobs_b]
             rows_a = list(ex.map(_fit_and_predict, jobs_a))
-            rows_b = [f.result() for f in fut_b]
+            rows_b = [r for f in fut_b for r in f.result()]
         for st in stations:
             obs = pd.read_csv(river_csv(st, "validation")).T_water.to_numpy()
             for name, pred in _benchmarks(river_csv(st, "calibration"), river_csv(st, "validation")).items():
@@ -173,7 +180,7 @@ def run(ctx) -> Result:
         simple = g[~g.index.isin(model.index)]
         ok_a &= bool(model.RMSE.max() < simple.RMSE.min())
     band = next((r.pop("_band") for r in rows_b if "_band" in r), None)
-    level_rows = [{"river": r["river"], "version": r["version"], "noise model": r["noise model"], "level": level,
+    level_rows = [{"river": r["river"], "version": r["version"], "errors": r["errors"], "level": level,
                    **{what: r["_levels"][what][level] for what in ("daily", "summer", "7-day")}}
                   for r in rows_b if "_levels" in r for level in LEVELS]
     for r in rows_b:
@@ -186,7 +193,7 @@ def run(ctx) -> Result:
         ok_b = bool(b.converged.all() and b.coverage.between(*PI_RANGE).all())
     outside_levels = pd.DataFrame()
     if len(lv):
-        d = lv[lv["noise model"] == "ar1-ls"].copy()
+        d = lv[lv["errors"] == DEFAULT].copy()
         d["accepted"] = d.level.map(lambda x: "{:.1%}-{:.1%}".format(*accepted_real(x)))
         inside_ok = d.apply(lambda r: accepted_real(r.level)[0] <= r.daily <= accepted_real(r.level)[1], axis=1)
         outside_levels = d[~inside_ok]
@@ -199,14 +206,13 @@ def run(ctx) -> Result:
         f"{r} {best[r]:.2f} vs {simple_best[r]:.2f} °C" for r in best.index) + "."
     if len(b):
         conv = b[b.converged]
-        res.summary += (f" (B) {int(b.converged.sum())} of {len(b)} MCMC runs converged; 90% interval "
+        res.summary += (f" (B) {int(b[b['errors'] != INDEPENDENT].converged.sum())} of "
+                        f"{int((b['errors'] != INDEPENDENT).sum())} MCMC runs converged; 90% interval "
                         f"coverage of real validation data {conv.coverage.min():.1%}-{conv.coverage.max():.1%}"
                         f" (summer {conv['summer coverage (Jun-Aug)'].min():.0%}-"
                         f"{conv['summer coverage (Jun-Aug)'].max():.0%}).")
-        LABELS = {"iid": "iid noise", "ar1": "AR(1), exact likelihood", "ar1-ls": "AR(1), least squares",
-                  "ar1-ls-daily": "AR(1), least squares, daily rho"}
         if len(lv):
-            d = lv[lv["noise model"] == "ar1-ls"]
+            d = lv[lv["errors"] == DEFAULT]
             res.summary += (" Default error model at each level, share of validation days inside the interval: "
                             + "; ".join(f"{x}% interval {d[d.level == x].daily.min():.1%}-{d[d.level == x].daily.max():.1%}"
                                         for x in LEVELS)
@@ -217,35 +223,22 @@ def run(ctx) -> Result:
         outside = b[~b.coverage.between(*PI_RANGE)]
         if len(outside):
             res.summary += (f" Outside the accepted {PI_RANGE[0]:.0%}-{PI_RANGE[1]:.0%}: " + "; ".join(
-                f"{r.river} version {r.version} ({LABELS[r['noise model']]}) {r.coverage:.2%}"
+                f"{r.river} version {r.version} ({r['errors']}) {r.coverage:.2%}"
                 for _, r in outside.iterrows()) + ".")
-        w = {n: conv.loc[conv["noise model"] == n, "7-day mean coverage"] for n in NOISE_MODELS}
-        rho = {n: conv.loc[conv["noise model"] == n, "rho"] for n in NOISE_MODELS}
+        w = {n: conv.loc[conv["errors"] == n, "7-day mean coverage"] for n in PERSISTENCE}
+        rho = {n: conv.loc[conv["errors"] == n, "rho"] for n in PERSISTENCE}
         res.notes.append(
-            f"7-day means: with iid noise the 90% intervals contained only {w['iid'].min():.0%}-"
-            f"{w['iid'].max():.0%} of the observed 7-day mean temperatures; with AR(1) noise and the least-squares "
-            f"likelihood, {w['ar1-ls'].min():.0%}-{w['ar1-ls'].max():.0%} with rho from week-to-week persistence "
-            f"(the default; rho {rho['ar1-ls'].min():.2f}-{rho['ar1-ls'].max():.2f}) and "
-            f"{w['ar1-ls-daily'].min():.0%}-{w['ar1-ls-daily'].max():.0%} with rho from consecutive days (rho "
-            f"{rho['ar1-ls-daily'].min():.2f}-{rho['ar1-ls-daily'].max():.2f}); with the exact AR(1) likelihood, "
-            f"{w['ar1'].min():.0%}-{w['ar1'].max():.0%}. With iid noise the simulated day-to-day errors average "
-            f"out within a week, but real model errors persist for days to weeks. Use noise_model: ar1 (the "
-            f"default) whenever the quantity of interest spans several days (7-day means, runs of consecutive "
-            f"days).")
-        bias = {n: conv.loc[conv["noise model"] == n, "band centre bias (°C)"] -
-                   conv.loc[conv["noise model"] == n, "best-fit bias (°C)"] for n in NOISE_MODELS}
-        exact = bias["ar1"]
-        largest = exact.loc[exact.abs().idxmax()]
-        cooler = int((exact < 0).sum())
+            f"7-day means: the 90% intervals contained {w[DEFAULT].min():.0%}-{w[DEFAULT].max():.0%} of the observed "
+            f"7-day mean temperatures with rho from week-to-week persistence (the default; rho "
+            f"{rho[DEFAULT].min():.2f}-{rho[DEFAULT].max():.2f}) and {w[DAILY].min():.0%}-{w[DAILY].max():.0%} with rho "
+            f"from consecutive days (rho {rho[DAILY].min():.2f}-{rho[DAILY].max():.2f}). If each day's error is treated "
+            f"as independent, they contained only {w[INDEPENDENT].min():.0%}-{w[INDEPENDENT].max():.0%}: independent "
+            f"errors average out within a week, but real model errors persist for days to weeks.")
+        bias = (conv["band centre bias (°C)"] - conv["best-fit bias (°C)"])[conv["errors"] == DEFAULT]
         res.notes.append(
             f"Where the band is centred: the median of the band minus the measured temperature, compared with the "
-            f"same for the best fit. With the least-squares likelihood (the default) the band's centre stays within "
-            f"{bias['ar1-ls'].abs().max():.2f} °C of the best fit's. With the exact AR(1) likelihood it moves by up "
-            f"to {abs(largest):.2f} °C ({'cooler' if largest < 0 else 'warmer'} in that case; cooler in {cooler} of "
-            f"{len(exact)} runs): that likelihood weighs day-to-day changes more "
-            f"than the overall level, and a model that is not exactly right is then pulled towards parameters "
-            f"that fit the level slightly worse. This is why the least-squares likelihood is the default "
-            f"(uncertainty_options.likelihood).")
+            f"same for the best fit. With the default error model the band's centre stays within "
+            f"{bias.abs().max():.2f} °C of the best fit's.")
         res.notes.append(
             f"Daily coverage on the validation years ({conv.coverage.min():.1%}-{conv.coverage.max():.1%}) "
             f"is a little below the 90% achieved on the calibration years, because the noise level is "
@@ -267,7 +260,7 @@ def run(ctx) -> Result:
             b[col] = b[col].map(lambda x: f"{x:.1%}" if pd.notna(x) else "")
         b["mean width (°C)"] = b["mean width (°C)"].round(2)
         if len(lv):
-            d = lv[lv["noise model"] == "ar1-ls"]
+            d = lv[lv["errors"] == DEFAULT]
             tabs = []
             for what in ("daily", "summer", "7-day"):
                 t_ = d.pivot_table(index=["river", "version"], columns="level", values=what, sort=False)
@@ -280,10 +273,8 @@ def run(ctx) -> Result:
         res.sections.append(Section(
             "B. Do 90% prediction intervals contain 90% of real measurements?",
             "For versions 5 and 8, intervals were made for the validation years from a calibration on the "
-            "earlier years, with each error model (iid noise; AR(1) noise with the exact AR(1) likelihood; AR(1) "
-            "noise with the least-squares likelihood and rho from week-to-week persistence, the default, or from "
-            "consecutive days), and compared with what was measured: day by "
-            "day, in summer, and for 7-day means (computed within each simulated series). The last two columns "
+            "earlier years, with rho from week-to-week persistence (the default), from consecutive days, or 0 "
+            "(independent errors, for comparison), and compared with what was measured: day by day, in summer, and for 7-day means (computed within each simulated series). The last two columns "
             "show where the band is centred: its median minus the measured temperature, and the same for the "
             "best fit.",
             figures=figs_b, tables=[("B. 90% prediction intervals on the validation years", b)]
@@ -325,32 +316,30 @@ def _fig_coverage(b):
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.9), sharey=True)
     for ax, col, title in zip(axes, ("coverage", "summer coverage (Jun-Aug)", "7-day mean coverage"),
                               ("Daily, whole year", "Daily, summer (June-August)", "7-day means")):
-        for k, (noise, colour) in enumerate((("iid", LIGHT_GREY), ("ar1", ORANGE), ("ar1-ls-daily", AQUA),
-                                              ("ar1-ls", BLUE))):
-            g = b[b["noise model"] == noise]
-            ax.bar(np.arange(len(g)) + (k - 1.5) * 0.2, g[col] * 100, 0.19, color=colour)
+        for k, (noise, colour) in enumerate(((INDEPENDENT, LIGHT_GREY), (DAILY, ORANGE), (DEFAULT, BLUE))):
+            g = b[b["errors"] == noise]
+            ax.bar(np.arange(len(g)) + (k - 1) * 0.26, g[col] * 100, 0.24, color=colour)
         reference_line(ax, 90, "nominal 90%")
-        g = b[b["noise model"] == "iid"]
+        g = b[b["errors"] == DEFAULT]
         ax.set_xticks(np.arange(len(g)), [f"{rv} v{v}" for rv, v in zip(g.river, g.version)], fontsize=7.5,
                       rotation=30, ha="right")
         ax.grid(axis="x", visible=False)
         ax.set(title=title, ylim=(0, 105))
     axes[0].set_ylabel("Validation measurements inside\nthe 90% interval (%)")
-    fig.legend(handles=[Patch(color=LIGHT_GREY, label="iid"),
-                        Patch(color=ORANGE, label="ar1, exact likelihood"),
-                        Patch(color=AQUA, label="ar1, least squares, rho from consecutive days"),
-                        Patch(color=BLUE, label="ar1, least squares, rho from weekly persistence (default)")],
-               loc="lower center", bbox_to_anchor=(0.5, -0.14), ncol=2, fontsize=8)
+    fig.legend(handles=[Patch(color=LIGHT_GREY, label="independent errors (rho 0)"),
+                        Patch(color=ORANGE, label="rho from consecutive days"),
+                        Patch(color=BLUE, label="rho from weekly persistence (default)")],
+               loc="lower center", bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=8)
     return (save_figure(fig, "V5_interval_coverage.png"),
-            "Share of real validation-year measurements inside the 90% interval, by error model. Daily values "
-            "depend little on the error model; 7-day means need AR(1) noise.")
+            "Share of real validation-year measurements inside the 90% interval, by how long the errors "
+            "last. Daily values depend little on it; 7-day means need errors that persist.")
 
 
 def _fig_levels(lv):
     """Stated level against achieved coverage on the real validation years, default error model."""
     import matplotlib.pyplot as plt
     plot_style()
-    d = lv[lv["noise model"] == "ar1-ls"]
+    d = lv[lv["errors"] == DEFAULT]
     fig, axes = plt.subplots(1, 3, figsize=(11, 3.9), sharey=True)
     grid = np.linspace(45, 100, 200)
     for ax, what in zip(axes, ("daily", "summer", "7-day")):

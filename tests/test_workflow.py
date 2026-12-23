@@ -20,7 +20,7 @@ BASE = {
     "project_name": "test", "station_name": "River", "series": "c", "time_resolution": "1d",
     "version": 8, "integrator": "CRN", "objective_function": "NSE", "random_seed": 7,
     "parameter_bounds": {"min": [0] * 8, "max": [1] * 8},
-    "uncertainty_options": {"noise_model": "ar1", "prediction_interval": 90},
+    "uncertainty_options": {"rho_timescale": "weekly", "prediction_interval": 90},
     "cross_validation": {"threshold": 18},
     "paths": {"input_data": "cal.csv", "validation_data": "val.csv"},
 }
@@ -91,7 +91,7 @@ def test_calibrate_check_and_predict_pass_their_files_on(runs):
     assert opts["n_samples"] == 1000 and opts["random_seed"] == 7
     assert opts["conformal_margins"] == os.path.join("out", "check", "cv_conformal_margins.csv")
     assert fwd["uncertainty_options"]["save_ensemble"] is True
-    assert fwd["uncertainty_options"]["noise_model"] == "ar1"
+    assert fwd["uncertainty_options"]["rho_timescale"] == "weekly"
 
 
 def test_paired_prediction_from_a_dataframe(runs):
@@ -139,7 +139,7 @@ def test_refusals(runs):
     with pytest.raises(ValueError, match="must be the same in every step"):
         m.predict("val.csv", changes={"version": 5})
     with pytest.raises(ValueError, match="must be the same in every step"):
-        m.check(changes={"uncertainty_options": {"noise_model": "iid"}})
+        m.check(changes={"uncertainty_options": {"rho_timescale": "daily"}})
     with pytest.raises(ValueError, match="another step"):
         m.predict("val.csv", name="check")
     m.predict("val.csv", name="p")

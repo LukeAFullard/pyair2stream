@@ -119,8 +119,7 @@ def _later_years(args):
     from pyair2stream.optimization import DE_MCMC_mode, forward_mode
     tag = f"v18_{st}_{rho}"
     cfg = _calibration_config(st, tag, quick, run_mode="DE-MCMC",
-                              uncertainty_options={"noise_model": "ar1", "likelihood": "least_squares",
-                                                   "rho_timescale": rho, "strict_convergence": False})
+                              uncertainty_options={"rho_timescale": rho, "strict_convergence": False})
     cfg["optimization"].update({"mcmc_walkers": 16 if quick else MCMC_WALKERS,
                                 "mcmc_steps": 600 if quick else MCMC_STEPS})
     data = load(cfg, tag)
@@ -133,7 +132,7 @@ def _later_years(args):
     path_v, val = _write(st, "validation", val, tag=f"18_{rho}")
     fcfg = {"version": 8, "integrator": "CRN", "run_mode": "FORWARD", "objective_function": "RMS",
             "Qmedia": cfg["Qmedia"], "parameters_forward": [float(x) for x in data.par_best],
-            "uncertainty_options": {"noise_model": "ar1", "save_ensemble": True},
+            "uncertainty_options": {"save_ensemble": True},
             "forward_options": {"enable_prediction_intervals": True,
                                 "mcmc_chain_path": os.path.join(out, "MCMC_chain_S_c_1d.csv"),
                                 "n_samples": 100 if quick else 1000, "random_seed": 1},
@@ -184,7 +183,7 @@ def _ranges(ens, obs, dates):
 
 def _cv_config(st, quick):
     tag = f"v18_cv_{st}"
-    cfg = _calibration_config(st, tag, quick, run_mode="DE", uncertainty_options={"noise_model": "ar1"},
+    cfg = _calibration_config(st, tag, quick, run_mode="DE",
                               cross_validation={"enabled": True, "unit": "year", "min_train_years": 0,
                                                 "skip_first_year": True})
     if quick:       # the last three years only
@@ -232,7 +231,7 @@ def _window_coverage(folds, window, levels=LEVELS, seed=1):
     by_year = {}
     for r in folds:
         rng = np.random.default_rng([int(seed), int(r.fold_id), 7])
-        obs, ens = _fold_ensemble(r, "ar1", CHECK_SIMULATIONS, rng)
+        obs, ens = _fold_ensemble(r, CHECK_SIMULATIONS, rng)
         by_year[str(r.label)] = _counts(_rolling(ens, window), _rolling(obs, window)[0] if window > 1 else obs, levels)
         for lev, (k, n) in by_year[str(r.label)].items():
             totals[lev][0] += k

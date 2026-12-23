@@ -28,7 +28,7 @@ import yaml
 # settings they were fitted with. Set them in the Model's settings, not in a step's `changes`.
 SHARED_SETTINGS = ("station_name", "water_station", "series", "time_resolution", "version", "integrator",
                    "Tice_cover", "min_theta_floor", "calendar", "drop_29_february", "Qmedia")
-SHARED_UNCERTAINTY = ("noise_model", "rho_timescale", "ar1_rho", "likelihood")
+SHARED_UNCERTAINTY = ("rho_timescale", "ar1_rho")
 SHARED_FORWARD = ("residual_sigma",)
 # Forward options that predict() sets from the Model's own steps and its arguments.
 STEP_FORWARD = ("enable_prediction_intervals", "mcmc_chain_path", "reuse_sample_indices_from", "conformal_margins")

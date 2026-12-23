@@ -137,7 +137,7 @@ size, new every day. Bottom: errors that persist, as pyair2stream simulates them
 This matters as soon as your question covers more than one day. Errors that are
 new each day cancel out in a weekly mean, but errors that last do not. A method
 that ignores persistence gives ranges for weekly means that are far too narrow: on
-the Swiss rivers, its "90%" ranges contained only 39–59% of the measured values
+the Swiss rivers, its "90%" ranges contained only 43–60% of the measured values
 (V5).
 
 pyair2stream therefore simulates errors that persist. It measures their size (σ)
@@ -369,7 +369,7 @@ flows outside those seen in calibration.
 
 ## 11. How well are the parameters known?
 
-`parameter_significance_*.csv` gives a range for each parameter. In tests with
+`parameter_ranges_*.csv` gives a range for each parameter. In tests with
 known parameters, the 90% ranges contained the true values 93–98% of the time (V4),
 so they err slightly on the cautious side.
 
@@ -392,11 +392,10 @@ the good parameter sets. The program checks this with standard diagnostics and s
 "MCMC converged". If it does not converge, it stops with an error. That usually
 means the data cannot fix all the parameters, so try a simpler model version.
 
-**Is a parameter needed?** The column `Significantly_Diff_From_Zero` says whether
-its 95% range excludes zero. It is left blank where the question makes no sense,
-such as for the seasonal timing `a7`, or where the parameter's bounds do not allow
-both signs. To ask whether your river needs the *seasonal term*, compare version 5
-with version 3 by cross-validation.
+**Is a parameter needed?** Do not decide this from whether its range includes zero:
+because parameters trade off, the range of a single one says little about its use.
+Compare model versions by cross-validation instead. For example, comparing version 5
+with version 3 shows whether your river needs the *seasonal term*.
 
 **Two other results are easy to misread:**
 
@@ -456,7 +455,7 @@ simulations.
 | Subtracting two scenarios that were not paired | Pair them ([section 10](#10-comparing-two-scenarios)) |
 | Recalculating the mean discharge from a scenario's flows | Keep the calibration's `Qmedia`; otherwise the change cancels out |
 | Testing a range only on days when the limit was exceeded | Those days were picked partly because the model was too cool, so the range will look worse than it is. Test on the days *predicted* to be hottest. |
-| Setting `noise_model: "iid"` for weekly quantities | Keep the default ([section 5](#5-the-models-errors-their-size-and-how-long-they-last)) |
+| Setting `ar1_rho: 0` or `rho_timescale: "daily"` for weekly quantities | Keep the default ([section 5](#5-the-models-errors-their-size-and-how-long-they-last)) |
 | Combining the ends of several parameter ranges | Use the predictions ([section 11](#11-how-well-are-the-parameters-known)) |
 | Using results from a run that did not converge | Try a simpler version or more steps |
 

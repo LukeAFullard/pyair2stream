@@ -501,7 +501,7 @@ example 09, section 9.}
 \label{sec:likelihood}
 
 With $e_t$ the errors on the $n$ scored days and an AR(1) correlation $\rho$,
-the default (least-squares) likelihood of the article,
+the least-squares likelihood of the article,
 Eq.~\eqref{M-eq:likelihood}, uses $n_\mathrm{eff} = n/F$ with
 \begin{equation}
   F = 1 + \frac{2}{n}\sum_{i<j} \rho^{\lvert t_i - t_j\rvert},
@@ -550,7 +550,7 @@ $r_7 = 0.52 \pm 0.05$ gives $\rho_7 = 0.86 \pm 0.02$. Evidence that the
 weekly scale is needed: V4, V18 \citep{mcinerney2020}. Source:
 \repo{docs/ERROR\_MODEL.md}.}
 
-\paragraph{The exact AR(1) likelihood.} With a scored day $d$ days after the
+\paragraph{An alternative that was rejected: the exact AR(1) likelihood.} With a scored day $d$ days after the
 previous one, errors are turned into independent innovations,
 \begin{equation}
   u_0 = e_0\sqrt{1-\rho^2},
@@ -559,10 +559,11 @@ previous one, errors are turned into independent innovations,
   \label{eq:exact}
 \end{equation}
 and $\log L = -\tfrac{n}{2}\ln(\sum u_t^2/n) + \sum \ln(\text{scale factors})$.
-\prompt{Say why it is not the default: it weighs day-to-day changes in the
+\prompt{Say why pyair2stream does not offer it (it did until version 0.6.0; the
+tests are in \repo{docs/ERROR\_MODEL.md}, section 7): it weighs day-to-day changes in the
 error far more than its level, and on real rivers it moved the parameters to
-slightly worse, cooler predictions \citep{evin2014}. The independent-error
-likelihood understates parameter uncertainty and makes intervals for
+slightly worse, cooler predictions \citep{evin2014}. Treating the errors as independent
+understates parameter uncertainty and makes intervals for
 multi-day quantities far too narrow.}
 
 \subsection{Sampling and convergence}

@@ -45,6 +45,22 @@ The first version on PyPI: `pip install pyair2stream`.
   measured water temperature.** Calibrations now record that day in
   `calibration_metadata.json`; for older calibrations nothing is checked.
 
+### Removed
+
+Three choices that did worse than the default, or were easy to misread
+([why](docs/ERROR_MODEL.md#7-the-choice-of-likelihood)):
+
+- ⚠ **`noise_model: "iid"`,** which treated each day's error as unrelated to the last. Every
+  run now uses persistent errors. `ar1_rho: 0` in a FORWARD run still shows what
+  independent errors would give.
+- ⚠ **`likelihood: "exact"`.** Every DE-MCMC run now uses the least-squares likelihood.
+- ⚠ **The column `Significantly_Diff_From_Zero`.** The file that held it is now called
+  `parameter_ranges_*.csv` (was `parameter_significance_*.csv`).
+
+A settings file that names one of the removed values stops with a message, and so does a
+FORWARD run from a chain made with one. Lines that name the old defaults
+(`noise_model: "ar1"`, `likelihood: "least_squares"`) still work and can be deleted.
+
 ### Changed
 
 - **Documentation rewritten for scientists who are not statisticians.** Each document
@@ -64,10 +80,6 @@ The first version on PyPI: `pip install pyair2stream`.
 
 ### Fixed
 
-- ⚠ **"Differs from zero" is blank where it could not come out both ways.**
-  `Significantly_Diff_From_Zero` was always `True` for a parameter whose bounds start at
-  0 (usually `a5` and `a6`). It is now blank for those, for unused parameters and for
-  `a7`.
 - ⚠ **The seasonal timing `a7` is treated as a time of year,** so 0 and 1 are the same
   day. Before, intervals were far too wide for a river whose best values fall on both
   sides of New Year. Other rivers are unaffected, including every published interval.

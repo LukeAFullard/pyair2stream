@@ -37,7 +37,7 @@ def _rivers(quick):
 
 def _settings(region, st, tag, quick, **extra):
     if region == "BC":
-        return _calibration_config(st, tag, quick, **{"uncertainty_options": {"noise_model": "ar1"}, **extra})
+        return _calibration_config(st, tag, quick, **extra)
     return (_swiss_config if region == "CH" else _usa_config)(st, tag, quick, **extra)
 
 

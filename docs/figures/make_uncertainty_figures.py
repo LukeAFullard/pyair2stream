@@ -727,7 +727,7 @@ def evidence_rows():
     par = v4.set_index("code")["parameter coverage"].pipe(pct)
     a7 = pd.read_csv(os.path.join(res, "V4_4.csv")).set_index("parameter").loc["a7"].pipe(lambda s: pct(s))
     v5 = pd.read_csv(os.path.join(res, "V5_2.csv"))
-    week5, day5 = v5[v5["noise model"] == "ar1-ls"], v5[v5["noise model"] == "ar1-ls-daily"]
+    week5, day5 = v5[v5["errors"] == "weekly rho (default)"], v5[v5["errors"] == "daily rho"]
     v9a = pd.read_csv(os.path.join(res, "V9_1.csv"))
     fs_week = pct(v9a[v9a.case == "version 5, fast + slow noise"]["inside 90% range"])
     fs_day = pct(v9a[v9a.case == "version 5, fast + slow noise, rho from consecutive days"]["inside 90% range"])

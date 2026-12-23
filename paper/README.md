@@ -24,7 +24,7 @@ holds what supports them.
 | Topic | Article | Supplement |
 |---|---|---|
 | Choice of integrator | the B series, the stability limits (Table 4), the evidence in four points, two figures | S1: $A$ and $B$ of every version; the amplification factor; the B-series derivation (Butcher tableaux, elementary weights, the stability function, the limit 2.7853); the growth bound for CRN; every scheme on every published parameter set; the scenario flows |
-| Error model and DE-MCMC | the likelihood, the sampler, the convergence rule | S2: the effective number of observations, block scoring, the weekly estimate of ρ, the exact AR(1) likelihood; the sampler's settings and the reviewer questions they answer |
+| Error model and DE-MCMC | the likelihood, the sampler, the convergence rule | S2: the effective number of observations, block scoring, the weekly estimate of ρ, the exact AR(1) likelihood and why it was rejected; the sampler's settings and the reviewer questions they answer |
 | Cross-validation | the method, and the caveats of the conformal margins in a sentence | S3: the correction of yearly statistics; the definition of the margins, and why they have no finite-sample guarantee |
 | Validation | the table of 20 checks, the main results, the V19 figure | S4: each check's question, criterion and result; the V1 and V15 figures; how coverage is pooled across rivers |
 | CAMELS-CH (81 Swiss rivers) | three findings and a figure | S5: method, skill, intervals, parameters and correlations in full |

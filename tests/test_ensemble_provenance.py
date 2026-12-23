@@ -111,7 +111,7 @@ class TestReuseSampleIndicesFrom(unittest.TestCase):
         }
         if reuse_from is not None:
             data.forward_options['reuse_sample_indices_from'] = reuse_from
-        data.uncertainty_options = {'noise_model': 'iid', 'save_ensemble': True}
+        data.uncertainty_options = {'ar1_rho': 0.0, 'save_ensemble': True}
         forward_mode(data)
         ensemble_path = os.path.join(
             data.folder,
@@ -168,7 +168,7 @@ class TestReuseSampleIndicesFrom(unittest.TestCase):
                 'random_seed': 42,
                 'reuse_sample_indices_from': meta_a_path,
             }
-            self.data_b.uncertainty_options = {'noise_model': 'iid', 'save_ensemble': True}
+            self.data_b.uncertainty_options = {'ar1_rho': 0.0, 'save_ensemble': True}
             forward_mode(self.data_b)
 
 
@@ -198,7 +198,7 @@ class TestPairedDifferenceFromFiles(unittest.TestCase):
         }
         if reuse_from is not None:
             data.forward_options['reuse_sample_indices_from'] = reuse_from
-        data.uncertainty_options = {'noise_model': 'iid', 'save_ensemble': True, **(uncertainty or {})}
+        data.uncertainty_options = {'ar1_rho': 0.0, 'save_ensemble': True, **(uncertainty or {})}
         forward_mode(data)
         return os.path.join(
             folder, f"Forward_Prediction_Ensemble_{data.station}_{data.series}_{data.time_res}.npz"
@@ -226,7 +226,7 @@ class TestPairedDifferenceFromFiles(unittest.TestCase):
     def test_identical_scenarios_give_exactly_zero_difference(self):
         # Each draw's residual noise is fixed by its chain row, so the same draw gets the
         # same noise in both runs and it cancels in the paired difference.
-        for unc in ({'noise_model': 'iid'}, {'noise_model': 'ar1', 'ar1_rho': 0.7}):
+        for unc in ({'ar1_rho': 0.0}, {'ar1_rho': 0.7}):
             with self.subTest(**unc):
                 diff = self._pair(q_b=1.0, uncertainty=unc)
                 finite = diff[np.isfinite(diff)]
@@ -236,7 +236,7 @@ class TestPairedDifferenceFromFiles(unittest.TestCase):
     def test_paired_difference_does_not_depend_on_residual_noise(self):
         # For different scenarios the difference is parameter uncertainty only: the same
         # with a large or a small residual sigma.
-        for unc in ({'noise_model': 'iid'}, {'noise_model': 'ar1', 'ar1_rho': 0.7}):
+        for unc in ({'ar1_rho': 0.0}, {'ar1_rho': 0.7}):
             with self.subTest(**unc):
                 big = self._pair(q_b=1.4, sigma=2.0, uncertainty=unc)
                 small = self._pair(q_b=1.4, sigma=0.1, uncertainty=unc)
@@ -252,7 +252,7 @@ class TestPairedDifferenceFromFiles(unittest.TestCase):
         data.Twat_obs[:] = data.Tair * 0.5
         data.forward_options = {'enable_prediction_intervals': True, 'mcmc_chain_path': self.chain_path,
                                 'n_samples': 4, 'random_seed': 1}
-        data.uncertainty_options = {'noise_model': 'ar1'}
+        data.uncertainty_options = {}
         try:
             forward_mode(data)
             with open(os.path.join(self.folder_a, f"Forward_Prediction_Ensemble_{data.station}_"
@@ -281,39 +281,33 @@ class TestPairedDifferenceFromFiles(unittest.TestCase):
             os.remove(self.chain_path.replace('.csv', '_meta.json'))
         return meta, out.getvalue()
 
-    def test_the_error_model_comes_from_the_chain(self):
-        # A chain fitted with iid errors: a FORWARD run whose settings do not name an error
-        # model (so 'ar1' only by default) uses iid, not the default.
-        chain = {'sigma': 0.8, 'rho': 0.6, 'noise_model_used_for_this_run': 'iid'}
-        meta, printed = self._forward_with_chain_meta(chain, {'noise_model': 'ar1', 'noise_model_set': False})
-        self.assertEqual(meta['noise_model'], 'iid')
-        self.assertEqual(meta['rho'], 0.0)
-        self.assertIn("Using noise_model 'iid' carried from calibration run", printed)
-
-    def test_an_error_model_set_explicitly_is_used_with_a_note(self):
-        chain = {'sigma': 0.8, 'rho': 0.6, 'noise_model_used_for_this_run': 'iid'}
-        meta, printed = self._forward_with_chain_meta(chain, {'noise_model': 'ar1', 'noise_model_set': True})
-        self.assertEqual(meta['noise_model'], 'ar1')
+    def test_a_chain_made_with_a_removed_option_is_refused(self):
+        for made_with, text in (({'noise_model_used_for_this_run': 'iid', 'likelihood': 'least_squares'},
+                                 "made with noise_model: 'iid', which version 0.6.0 removed"),
+                                ({'noise_model_used_for_this_run': 'ar1', 'likelihood': 'exact'},
+                                 "made with likelihood: 'exact', which version 0.6.0 removed")):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, text):
+                self._forward_with_chain_meta({'sigma': 0.8, 'rho': 0.6, **made_with}, {})
+        # A chain of an earlier version made with what is now always used runs as before.
+        meta, _ = self._forward_with_chain_meta({'sigma': 0.8, 'rho': 0.6, 'noise_model_used_for_this_run': 'ar1',
+                                                 'likelihood': 'least_squares'}, {})
         self.assertEqual(meta['rho'], 0.6)
-        self.assertIn("Note: the MCMC chain was fitted with noise_model 'iid'; this run uses 'ar1'", printed)
 
     def test_overrides_of_sigma_and_rho_are_notes(self):
         meta, printed = self._forward_with_chain_meta(
-            {'sigma': 0.8, 'rho': 0.6, 'noise_model_used_for_this_run': 'ar1'},
-            {'noise_model': 'ar1', 'ar1_rho': 0.2})
+            {'sigma': 0.8, 'rho': 0.6},
+            {'ar1_rho': 0.2})
         self.assertIn("Note: this run uses ar1_rho = 0.2, as set in uncertainty_options, not the chain's 0.6", printed)
         self.assertEqual(meta['rho'], 0.2)
 
     def test_different_error_settings_are_refused_in_a_paired_difference(self):
-        for kw_b, label in (({'uncertainty': {'noise_model': 'ar1', 'ar1_rho': 0.7}}, 'error model'),
-                            ({'sigma': 0.5}, 'error size'),
-                            ({'uncertainty': {'noise_model': 'ar1', 'ar1_rho': 0.5}}, None)):
+        for kw_b, label in (({'uncertainty': {'ar1_rho': 0.7}}, 'error persistence'),
+                            ({'sigma': 0.5}, 'error size')):
             with self.subTest(label=label):
-                kw_a = {'uncertainty': {'noise_model': 'ar1', 'ar1_rho': 0.7}} if label is None else {}
-                ensemble_a = self._run(self.folder_a, q_scale=1.0, n_samples=6, seed=7, **kw_a)
+                ensemble_a = self._run(self.folder_a, q_scale=1.0, n_samples=6, seed=7)
                 ensemble_b = self._run(self.folder_b, q_scale=1.0,
                                        reuse_from=ensemble_a.replace('.npz', '_meta.json'), **kw_b)
-                with self.assertRaisesRegex(ValueError, label or 'error persistence'):
+                with self.assertRaisesRegex(ValueError, label):
                     scenario.paired_difference_from_files(ensemble_a, ensemble_b)
 
     def _draw(self, folder, top_seed=None, forward_seed=None, reuse_from=None):
@@ -325,7 +319,7 @@ class TestPairedDifferenceFromFiles(unittest.TestCase):
             data.forward_options['random_seed'] = forward_seed
         if reuse_from is not None:
             data.forward_options['reuse_sample_indices_from'] = reuse_from
-        data.uncertainty_options = {'noise_model': 'iid', 'save_ensemble': True}
+        data.uncertainty_options = {'ar1_rho': 0.0, 'save_ensemble': True}
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             forward_mode(data)

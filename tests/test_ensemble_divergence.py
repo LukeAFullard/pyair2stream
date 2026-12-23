@@ -151,7 +151,7 @@ class TestForwardModeEnsembleDivergence(unittest.TestCase):
             'random_seed': 42,
         }
         self.data.uncertainty_options = {
-            'noise_model': 'iid',
+            'ar1_rho': 0.0,
             'save_ensemble': save_ensemble,
             'on_divergent_draw': on_divergent_draw,
             'max_divergent_fraction': max_divergent_fraction,

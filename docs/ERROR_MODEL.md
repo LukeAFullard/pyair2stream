@@ -130,10 +130,9 @@ nothing (V4, V9).
 
 | Use | How |
 |---|---|
-| Least-squares likelihood (default) | sets the effective number of independent days, and so the width of the parameter intervals ([METHODS §12](METHODS.md#12-parameter-and-prediction-uncertainty-de-mcmc)) |
+| Likelihood | sets the effective number of independent days, and so the width of the parameter intervals ([METHODS §12](METHODS.md#12-parameter-and-prediction-uncertainty-de-mcmc)) |
 | Simulated errors (DE-MCMC band, `FORWARD` runs) | eₜ = ρ eₜ₋₁ + σ √(1 − ρ²) zₜ, with zₜ standard normal, started from its stationary distribution in each segment |
 | Cross-validation checks | each fold uses its own σ and ρ |
-| Exact AR(1) likelihood | always ρ₁, because it works on day-to-day changes |
 
 ## 4. Why the weekly scale: predictions
 
@@ -247,11 +246,18 @@ margins](#10-when-the-conformal-margins-are-valid).
 
 ## 7. The choice of likelihood
 
-| Setting | What it assumes | What the tests showed |
+pyair2stream uses one likelihood: least squares with the effective number of independent
+days. In tests, its 90% parameter intervals contained the truth 93–98% of the time (V4),
+and the band stayed within 0.01 °C of the best fit (V5).
+
+Earlier versions also offered two alternatives. Both did worse, so version 0.6.0 removed
+them before the first release on PyPI. The results are in the last validation run that
+included them:
+
+| Removed setting | What it assumed | What the tests showed |
 |---|---|---|
-| `noise_model: "ar1"`, `likelihood: "least_squares"` (default) | errors persist; least squares with the effective number of independent days | 90% parameter intervals contained the truth 93–98% of the time (V4). The band stayed within 0.01 °C of the best fit (V5). |
-| `noise_model: "ar1"`, `likelihood: "exact"` | errors persist; the exact AR(1) density | version 8's 90% parameter intervals contained the truth about 76% of the time (V4). On real rivers it moved the band by up to 0.11 °C, to cooler values (V5). |
-| `noise_model: "iid"` | every day's error is new | with persistent errors, parameter intervals contained the truth 69% of the time (V4), and 90% ranges for 7-day means held 39–59% of the time (V5) |
+| `likelihood: "exact"` | errors persist; the exact AR(1) density | version 8's 90% parameter intervals contained the truth 76% of the time ([V4](https://github.com/LukeAFullard/pyair2stream/blob/5c6f058713b2c361d708b372e93820b4b73ef0d4/validation/reports/V4.md), case D). On real rivers it moved the band by up to 0.11 °C, to cooler values ([V5](https://github.com/LukeAFullard/pyair2stream/blob/5c6f058713b2c361d708b372e93820b4b73ef0d4/validation/reports/V5.md)). |
+| `noise_model: "iid"` | every day's error is new | with persistent errors, parameter intervals contained the truth 69% of the time ([V4](https://github.com/LukeAFullard/pyair2stream/blob/5c6f058713b2c361d708b372e93820b4b73ef0d4/validation/reports/V4.md), case C), and 90% ranges for 7-day means held 39–59% of the time ([V5](https://github.com/LukeAFullard/pyair2stream/blob/5c6f058713b2c361d708b372e93820b4b73ef0d4/validation/reports/V5.md)) |
 
 The exact AR(1) likelihood would be the natural choice if the model were exactly right.
 It weighs day-to-day *changes* in the error far more than its overall *level*. On real
@@ -259,6 +265,9 @@ rivers, where the model is never exactly right, this moved the parameters away f
 best fit, to slightly worse and cooler predictions. For a limit on warm water, a cooler
 band would understate the chance of exceedance. Version 8's parameters also trade off,
 which makes that posterior far from normal.
+
+To see what independent errors would do to a prediction, set `ar1_rho: 0` in a `FORWARD`
+run. V5 still makes that comparison.
 
 The least-squares likelihood is centred on the criterion the original authors calibrated
 with, and widened for persistence. It is an adjusted likelihood in the sense of Pauli et

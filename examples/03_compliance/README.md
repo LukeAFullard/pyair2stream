@@ -136,9 +136,8 @@ bar is the probability that the limit was exceeded.*
 - **Use your standard's own definition.** Here a 7-day mean is the average of a day and
   the six before it, within the calendar year. Your standard may use fixed weeks or a
   season. Use the same definition in the test.
-- **Keep the default error settings.** `noise_model: "iid"` or `rho_timescale: "daily"`
-  make ranges for weekly means and yearly peaks too narrow, and `likelihood: "exact"`
-  makes the simulations slightly cooler ([why](../../docs/ERROR_MODEL.md)).
+- **Keep the default error settings.** `rho_timescale: "daily"` makes ranges for weekly
+  means and yearly peaks too narrow ([why](../../docs/ERROR_MODEL.md)).
 - **Errors in the air temperature and flow data are not included.**
 
 ## Next

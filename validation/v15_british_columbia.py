@@ -186,8 +186,7 @@ def _mcmc(args):
     from pyair2stream.optimization import DE_MCMC_mode
     tag = f"v15_mcmc_{st}"
     cfg = _calibration_config(st, tag, quick, run_mode="DE-MCMC",
-                              uncertainty_options={"noise_model": "ar1", "likelihood": "least_squares",
-                                                   "strict_convergence": False})
+                              uncertainty_options={"strict_convergence": False})
     cfg["optimization"].update({"mcmc_walkers": 16 if quick else MCMC_WALKERS, "mcmc_steps": 600 if quick else MCMC_STEPS})
     data = load(cfg, tag)
     with quiet():
