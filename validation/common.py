@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
 import numpy as np
-import openpyxl
 import pandas as pd
 import yaml
 
@@ -407,6 +406,7 @@ _RMSE_COL = {3: 9, 4: 10, 5: 11, 7: 12, 8: 13}   # a2s-N columns in the calibrat
 
 def published_params(version: int, station: str) -> List[float]:
     """Published daily-resolution parameters (8 values, unused ones 0)."""
+    import openpyxl      # an optional dependency (pyproject.toml, "examples")
     rows = list(openpyxl.load_workbook(_PARAM_BOOK, data_only=True)[f"a2s_{version}"].iter_rows(values_only=True))
     header = rows[1]
     for r in rows[2:]:
@@ -422,6 +422,7 @@ def published_params(version: int, station: str) -> List[float]:
 
 def published_rmse(version: int, station: str, period: str) -> float:
     """Published RMSE (°C); period is 'calibration' or 'validation'."""
+    import openpyxl      # an optional dependency (pyproject.toml, "examples")
     for r in openpyxl.load_workbook(_RMSE_BOOK, data_only=True)[period].iter_rows(values_only=True):
         if r and r[1] == WATER_ID[station]:
             return float(r[_RMSE_COL[version]])
