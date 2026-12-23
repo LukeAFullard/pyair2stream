@@ -7,9 +7,9 @@ Run the validation suite and write validation/REPORT.md.
 
 The summary (validation/REPORT.md), one full report per check
 (validation/reports/V*.md), their tables (validation/results/*.csv) and figures
-(validation/figures/*.png) are written from scratch on every run. With --only,
-the other checks keep their reports from the earlier run, and REPORT.md says
-which run each comes from. Scratch files go to validation/work/ (not committed).
+(validation/figures/*.png) are written from scratch on every run. Reports of the scripts outside the suite
+are kept. With --only, the other checks keep their reports from the earlier run,
+and REPORT.md says which run each comes from. Scratch files go to validation/work/ (not committed).
 """
 
 import argparse
@@ -211,6 +211,14 @@ def write_report(results, env, quick, previous=None):
         f.write("\n".join(lines))
 
 
+def outputs_of(codes, names) -> list:
+    """The files among `names` that a run of these checks writes again: V2.md, V2_1.csv, V2_rk4.png. Files of the
+    scripts outside the suite (CAMELS_CH*, V15_long_chain*) are not among them, so a run does not delete them."""
+    import re
+    found = ((re.match(r"(V\d+)(\.md$|_(?!long_chain))", f), f) for f in names)
+    return [f for m, f in found if m and m.group(1) in codes]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true", help="reduced version of every check")
@@ -222,9 +230,8 @@ def main():
     selected = [(c, m) for c, m in CHECKS if not args.only or c in {o.upper() for o in args.only}]
     for folder in (RESULTS, FIGURES, REPORTS):
         os.makedirs(folder, exist_ok=True)
-        for f in os.listdir(folder):
-            if not args.only or f.split("_")[0].split(".")[0] in {c for c, _ in selected}:
-                os.remove(os.path.join(folder, f))
+        for f in outputs_of({c for c, _ in selected}, os.listdir(folder)):
+            os.remove(os.path.join(folder, f))
     results = []
     t0 = datetime.datetime.now()
     for code, module in selected:

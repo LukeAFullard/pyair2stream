@@ -221,7 +221,7 @@ processor the last digits can differ, and the MCMC checks amplify that slightly.
 V2 parts D and E the original Fortran calibrates, which seeds its random numbers from
 the clock. A rerun of the full suite reproduced every other table exactly.
 
-**Two scripts are not part of the suite:**
+**These scripts are not part of the suite.** A run of the suite keeps their reports:
 
 - `v15_long_chain.py` reruns V15's uncertainty run for one station with a higher step
   limit (`python validation/v15_long_chain.py 08KH006 --steps 500000`, about half an
