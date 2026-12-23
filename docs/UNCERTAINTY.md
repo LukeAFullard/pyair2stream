@@ -483,7 +483,7 @@ result. Here is what you can answer.
 
 ### An example
 
-> The model (pyair2stream 0.5.1, version 8, random seed 42) was calibrated on
+> The model (pyair2stream 0.6.0, version 8, random seed 42) was calibrated on
 > 2002–2009 and tested by leave-one-year-out cross-validation (8 years). It gives a
 > probability of 0.35 that the highest 7-day mean water temperature in 2011 exceeded
 > 20 °C; the 90% range for that statistic is 18.8–20.7 °C. This allows for the

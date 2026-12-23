@@ -6,6 +6,10 @@ The full reasoning behind older entries is in the git history of this file.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
+The first version on PyPI: `pip install pyair2stream`.
+
 ### Added
 
 - **Validation V20:** the final method, frozen, on 30 rivers of the north-eastern United
@@ -26,7 +30,6 @@ The full reasoning behind older entries is in the git history of this file.
 - **[docs/ERROR_MODEL.md](docs/ERROR_MODEL.md):** the reasons, derivations and evidence
   for the error model, and answers to likely criticisms, for reviewers and
   statisticians.
-
 - **A range for the mean of a season or a year:** `scenario.season_means` and
   `scenario.correct_mean`, and the cross-validation files `cv_long_means*.csv`. Such ranges
   were too narrow when taken from the simulations, because whole years run warmer or colder
@@ -91,6 +94,7 @@ The full reasoning behind older entries is in the git history of this file.
 
 ### Housekeeping
 
+- Publishing a GitHub release uploads the package to PyPI ([RELEASING.md](RELEASING.md)).
 - `openpyxl` is no longer installed with the package. Example 09, the gap study of
   example 05 and the validation suite need it: `pip install ".[examples]"`.
 - `pyproject.toml` uses the standard `[project]` table, `.dayofyear` is replaced by
